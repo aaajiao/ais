@@ -1,0 +1,60 @@
+# Weekly dependency updates (Bun lockfile) and GitHub Actions.
+# Minor and patch releases arrive as one grouped pull request; majors arrive
+# one by one. A release has to be three days old before it is proposed.
+# The rules behind the ignore list are in docs/local-dev.md (依赖升级约束).
+version: 2
+updates:
+  - package-ecosystem: "bun"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      # The AI SDK packages are pinned exactly and move together as one
+      # generation; an upgrade needs `bun run smoke:live` against the real
+      # APIs (docs/testing.md), so it is done by hand.
+      - dependency-name: "ai"
+      - dependency-name: "@ai-sdk/*"
+      # Puppeteer has to match the Chromium pack: @sparticuz/chromium-min and
+      # the download URL in api/export/pdf.ts change in the same commit.
+      - dependency-name: "puppeteer"
+      - dependency-name: "puppeteer-core"
+      - dependency-name: "@sparticuz/chromium-min"
+      # Two compilers side by side: `@typescript/native` is TypeScript 7 for
+      # tsc, `typescript` is the TypeScript 6 API that ESLint and Vercel need.
+      - dependency-name: "typescript"
+      - dependency-name: "@typescript/native"
+      - dependency-name: "@typescript/typescript6"
+      # The Vercel builder packages are validated with a full deployment.
+      - dependency-name: "@vercel/build-utils"
+      - dependency-name: "@vercel/node"
+        update-types:
+          - "version-update:semver-major"
+      - dependency-name: "vercel"
+        update-types:
+          - "version-update:semver-major"
+      # The Node types are already on 26 while `engines` selects Node 24;
+      # a further major waits for a runtime upgrade.
+      - dependency-name: "@types/node"
+        update-types:
+          - "version-update:semver-major"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "ci"

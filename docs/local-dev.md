@@ -298,8 +298,15 @@ vercel build && vercel dev --local-config vercel-dev.json
 ## 依赖升级约束
 
 - AI SDK 7、React adapter 4、Anthropic/OpenAI provider 4 和 provider-utils 5 一起升级，保持同一代协议。聊天接口迁移见 `docs/ai-chat-tools.md`。
-- Puppeteer 与 puppeteer-core 固定 `25.11.0`，匹配 `@sparticuz/chromium-min 153.0.0`；后者及 `api/export/pdf.ts` 的下载包地址必须一起更新。最新 Puppeteer 25.12 对应 Chrome 154，暂不混用。
+- Puppeteer 与 puppeteer-core 固定 `25.11.0`，匹配 `@sparticuz/chromium-min 153.0.0`；后者及 `api/export/pdf.ts` 的下载包地址必须一起更新。下一个可配对的组合是 `@sparticuz/chromium-min 158.0.1` 与 Puppeteer `25.19.0`（Chrome 158）；中间的 Puppeteer 25.12–25.18 对应 Chrome 154–157，没有对应的 Chromium 包，不混用。
 - `@supabase/supabase-js` 使用精确版本；`@types/jszip` 已移除，JSZip 自带类型。
 - `package.json` 中按版本范围限定的 overrides 用于更新 Vercel 工具链固定的间接依赖：AJV 8、js-yaml 4、minimatch 10、path-to-regexp 6/8、tar 7、tsx 4、undici 5 与 smol-toml 1。保持各依赖原有主版本；上游解除旧版本固定后可删除对应规则。
 - `vercel`、`@vercel/node` 与 `@vercel/build-utils` 属于开发/构建依赖。安全审计需区分 `bun audit` 与 `bun audit --production`；命中公告还需核对实际执行路径。
-- 2026-10-05 升级后生产依赖审计为零告警；完整审计仍命中开发工具链的 `braces@3.0.3`（无修复版）、`undici@5.29.0` 和其 `@fastify/busboy@2.1.1`。后两者被最新 Vercel CLI/Node builder 固定在旧主版本，等待上游升级，避免强制跨主版本替换构建器内部 HTTP 实现。
+- 2026-12-17 刷新后 `bun audit --production` 剩 4 条，都没有同主版本的修复：`css-what@6.2.2`（`open-graph-scraper > cheerio`，修复在 8.1.0；选择器来自库自身代码，不来自抓取的页面）和旧版 `zod`（`@vercel/blob > @vercel/oidc > @vercel/cli-config` 固定 4.1.11，`puppeteer-core > chromium-bidi` 使用 3.x；校验的是本地配置和本机 Chromium 的协议消息）。完整审计共 51 条，其余 47 条都在开发/构建工具链：`undici@5.29.0` 及其 `@fastify/busboy@2.1.1`、`tar@7`、`glob`、`minimatch`、`semver` 被 Vercel CLI / Node builder 固定在旧主版本，等待上游升级，避免强制跨主版本替换构建器内部实现。
+
+### 例行更新
+
+- `.github/dependabot.yml`：Dependabot 每周一检查 Bun 依赖和 GitHub Actions。minor / patch 合并成一个 PR，major 各自一个 PR；发布未满 3 天的版本不提。上面几条手动约束对应其中的 ignore 列表（AI SDK 一族、Puppeteer 与 Chromium 包、两个 TypeScript 编译器、Vercel builder、`@types/node` 主版本），这些仍然手动升级。
+- GitHub 的依赖图不读取 `bun.lock`，Dependabot alerts 看不到间接依赖；安全公告以 `bun audit` 和 `bun audit --production` 为准。
+- 手动刷新时同样只取发布满 3 天的版本：`bun update --minimum-release-age=259200`（`bun add` 同理）。安全修复需要更新的版本时，用 `--minimum-release-age-excludes=<包名>` 单独放行。
+- Node.js 基线跟随所在 LTS 线的安全发布：新的安全版本发布后，同步修改 `.node-version`、`.nvmrc`、`engines.node` 和本文档开头的版本说明。
