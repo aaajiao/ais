@@ -6,6 +6,7 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { AlertCircle, Lock, Image as ImageIcon, ArrowLeft, FileDown } from 'lucide-react';
@@ -88,7 +89,7 @@ function ArtworkCard({
 }: {
   item: PublicViewItem;
   showPrices: boolean;
-  t: (key: string, options?: Record<string, unknown>) => string;
+  t: TFunction<'publicView'>;
 }) {
   const { artwork, inventory_number, edition_label, edition_total, ap_total, is_unique, status, price, currency } = item;
   const statusColor = STATUS_COLORS[status] || 'var(--muted-foreground)';

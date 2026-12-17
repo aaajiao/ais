@@ -187,7 +187,7 @@ export default function BackupUploadStep({ currentUserId, onParsed }: Props) {
         <div className="mt-4 p-4 border border-destructive/30 bg-destructive/10 rounded-lg flex items-start gap-2 text-sm">
           <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5 text-destructive" />
           <span className="text-destructive">
-            {t(`import.errors.${error.code}`, error.interpolation)}
+            {t(`import.errors.${error.code}`, error.interpolation ?? {})}
           </span>
         </div>
       )}
