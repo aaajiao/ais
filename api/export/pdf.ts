@@ -327,10 +327,10 @@ export async function renderHTMLToPDF(html: string): Promise<Uint8Array> {
     const chromium = await import('@sparticuz/chromium-min');
     const puppeteer = await import('puppeteer-core');
 
-    // Keep the pack and chromium-min version aligned; Puppeteer 25.11 targets Chromium 153.
+    // Keep the pack and chromium-min version aligned; Puppeteer 25.19 targets Chromium 158.
     const architecture = process.arch === 'arm64' ? 'arm64' : 'x64';
     const remoteExecutablePath =
-      `https://github.com/Sparticuz/chromium/releases/download/v153.0.0/chromium-v153.0.0-pack.${architecture}.tar`;
+      `https://github.com/Sparticuz/chromium/releases/download/v158.0.1/chromium-v158.0.1-pack.${architecture}.tar`;
 
     const executablePath = await chromium.default.executablePath(remoteExecutablePath);
 

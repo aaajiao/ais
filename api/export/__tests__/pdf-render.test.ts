@@ -50,7 +50,7 @@ describe('PDF renderer', () => {
     await renderHTMLToPDF('<html>Catalog</html>');
 
     expect(mocks.executablePath).toHaveBeenCalledWith(
-      `https://github.com/Sparticuz/chromium/releases/download/v153.0.0/chromium-v153.0.0-pack.${process.arch}.tar`,
+      `https://github.com/Sparticuz/chromium/releases/download/v158.0.1/chromium-v158.0.1-pack.${process.arch}.tar`,
     );
     expect(mocks.launch).toHaveBeenCalledWith(expect.objectContaining({
       executablePath: '/tmp/chromium',
