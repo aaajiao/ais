@@ -28,7 +28,7 @@ const createMockT = (translations: Record<string, string> = {}): TFunction => {
       return result;
     }
     return key;
-  }) as TFunction;
+  }) as unknown as TFunction;
 };
 
 // Helper to create mock history items

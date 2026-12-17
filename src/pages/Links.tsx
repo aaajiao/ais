@@ -5,6 +5,7 @@
 
 import { useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useLinks, type Link } from '@/hooks/useLinks';
 import { useLocations } from '@/hooks/useLocations';
@@ -28,7 +29,7 @@ import {
 import CatalogDialog from '@/components/export/CatalogDialog';
 
 // 格式化相对时间
-function formatRelativeTime(dateString: string | null, t: (key: string, options?: Record<string, unknown>) => string): string {
+function formatRelativeTime(dateString: string | null, t: TFunction<'links'>): string {
   if (!dateString) return t('neverAccessed');
 
   const date = new Date(dateString);
