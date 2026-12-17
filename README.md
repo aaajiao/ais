@@ -79,7 +79,7 @@ Click any screenshot to view the full-resolution image.
 
 ## Development
 
-Use Node.js 24.24.0 or a newer 24.x security patch, together with Bun 1.4.5. The local version files and CI pin the December 2026 security baseline; production uses Vercel's managed Node 24 runtime.
+Use Node.js 26.15.0 or a newer 26.x security patch, together with Bun 1.4.5. The local version files and CI pin the December 2026 security baseline; production uses Vercel's managed Node 26 runtime (selected by `engines.node` in `package.json`).
 
 ```bash
 bun install

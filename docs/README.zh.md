@@ -77,7 +77,7 @@
 
 ## 开发
 
-使用 Node.js 24.24.0 或更新的 24.x 安全版本，以及 Bun 1.4.5。本地版本文件和 CI 固定 2026 年 12 月安全基线；生产环境使用 Vercel 托管的 Node 24 运行时。
+使用 Node.js 26.15.0 或更新的 26.x 安全版本，以及 Bun 1.4.5。本地版本文件和 CI 固定 2026 年 12 月安全基线；生产环境使用 Vercel 托管的 Node 26 运行时（由 `package.json` 的 `engines.node` 选择）。
 
 ```bash
 bun install

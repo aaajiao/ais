@@ -3,12 +3,17 @@
 ## 前置要求
 
 - [Bun](https://bun.sh/) v1.4.5（锁文件 v3，CI 使用同一版本）
-- [Node.js](https://nodejs.org/) v24.24.0 或更新的 24.x 安全版本；`.node-version` / `.nvmrc` 和 CI 固定安全基线 24.24.0
+- [Node.js](https://nodejs.org/) v26.15.0 或更新的 26.x 安全版本（Node 26 LTS）；`.node-version` / `.nvmrc` 和 CI 固定安全基线 26.15.0
 - 项目内 [Vercel CLI](https://vercel.com/docs/cli) v62，通过 `bun start` / `bunx --no-install vercel` 使用
 - [Git](https://git-scm.com/)
 - 已部署的 Supabase 项目（见 `docs/database.md`）
 
-Node 24.24.0 包含 [2026-12-09 安全更新](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)，以及此前 11 月（24.22.3）和 10 月（24.22.1）的安全更新。Vercel 选择 24.x 主版本并管理补丁；构建日志会输出 `node --version`，函数实际版本需从运行日志核对。升级自管 Node 后应重启相应服务。
+Node 26.15.0 包含 [2026-12 安全更新](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)，以及此前 11 月（26.13.1）和 10 月（26.12.1）的安全更新。Vercel 按 `package.json` 的 `engines.node` 选择 26.x 主版本并管理补丁（它优先于 Project Settings 里的 Node 版本，两处不一致时构建日志会有一行提示）；构建日志会输出 `node --version`，函数实际版本需从运行日志核对。升级自管 Node 后应重启相应服务。
+
+Node 26 在 Vercel 上的两点差异（2026-12 从 24 升上来时核对过）：
+
+- 只影响 Node 函数（`api/export/*`、`api/import/*`、`api/cron/backup`、`api/fetch-title`）。聊天、模型列表、公开链接等 `runtime: 'edge'` 的路由不跑在 Node 上。
+- 函数里的内置 `fetch` 换成 Undici 8，对支持的服务器默认走 HTTP/2。如果某个上游在 HTTP/2 下出问题，在 Vercel 环境变量里设 `VERCEL_FETCH_DISABLE_H2=1` 后重新部署可退回 HTTP/1.1（[Vercel 说明](https://vercel.com/changelog/node-js-26-lts-is-now-generally-available-on-vercel)）。
 
 ```bash
 # 安装 Vercel CLI（如未安装）
