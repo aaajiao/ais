@@ -58,6 +58,7 @@ bun start
 - `typescript-eslint` 使用支持 TypeScript 6 的 8.71.0。`tsconfig` 移除 TS7 不再支持的 `baseUrl`，`@/*` 仍通过相对项目目录的 `paths` 解析。
 - `tsconfig.api.json` 将 `api/**/*.ts` 运行时代码纳入类型检查，排除 `__tests__`；SDK 迁移错误会在本地与 CI 阻止构建。
 - 根 `tsconfig.json` 显式设置 `rootDir: "."` 和 `types: ["node"]`，保留 Vercel API 编译的输出目录和 Node 全局类型；前端独立配置的类型范围不变。
+- 根 `tsconfig.json` 的 `lib` 与 `tsconfig.api.json` 保持一致（`ES2023`、`DOM`、`DOM.Iterable`），改其中一处时两处一起改。Vercel 的 API 编译只读根配置，根配置没有 `target` 时按 ES2021 检查类型；不写 `lib`，每次构建日志都会对 `new Error(msg, { cause })` 和 `findLastIndex` 报 TS2554 / TS2550（部署仍会完成，所以容易被忽略）。这里只设 `lib`、不设 `target`，函数的编译产物不变。
 
 ```bash
 bun install --frozen-lockfile
