@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { anthropicModelCapabilities } from '@ai-sdk/anthropic';
+import { openaiModelCapabilities } from '@ai-sdk/openai';
 import {
   supportsCompactBeta,
   getProviderName,
@@ -23,6 +25,7 @@ import {
 describe('supportsCompactBeta — model whitelist', () => {
   it.each([
     'claude-fable-5-1',
+    'claude-fable-5-2',
     'claude-mythos-5-1',
     'claude-opus-5-5',
     'claude-sonnet-5-5',
@@ -44,6 +47,10 @@ describe('supportsCompactBeta — model whitelist', () => {
     }
   });
 
+  it('claude-mythos-5-2 暂不在白名单（文档点名了，但账号不可用、smoke:live 测不到，先走客户端截断）', () => {
+    expect(supportsCompactBeta('claude-mythos-5-2')).toBe(false);
+  });
+
   it('GPT 模型 NOT supported（compact 是 Anthropic 特性）', () => {
     expect(supportsCompactBeta('gpt-6.1-sol')).toBe(false);
     expect(supportsCompactBeta('gpt-6-astra')).toBe(false);
@@ -62,6 +69,61 @@ describe('supportsCompactBeta — model whitelist', () => {
 
   it('默认翻译模型 DEFAULT_EXPANSION_MODEL 也在白名单内（Haiku 5.5；search-utils 本身不注入 compact）', () => {
     expect(supportsCompactBeta(DEFAULT_EXPANSION_MODEL)).toBe(true);
+  });
+});
+
+/**
+ * 守护测试：本项目对模型能力的两个假设，与 AI SDK 自带的模型目录对照。
+ *
+ * - getReasoningProviderOptions 不按模型分支，前提是所有允许的模型都接受 effort low / high
+ * - COMPACT_SUPPORTED_MODELS 里的模型必须支持 compaction
+ *
+ * 目录是 SDK 对各家文档的整理，不发任何请求。升级 AI SDK 后这里变红，说明上游对某个模型的
+ * 认定变了：先查官方文档，再决定改白名单还是改测试。目录不认识的模型（如 Mythos）查不到，不在此列。
+ */
+describe('AI SDK 模型目录与本项目的假设一致', () => {
+  it.each(['claude-fable-5-1', 'claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'])(
+    '%s：支持 compaction 与 adaptive thinking，接受 effort low / high',
+    (modelId) => {
+      const capabilities = anthropicModelCapabilities(modelId)?.endpoints.messages.capabilities;
+      expect(capabilities, `${modelId} 不在 @ai-sdk/anthropic 的目录里`).toBeDefined();
+      expect(capabilities?.compaction).toBe(true);
+      expect(capabilities?.reasoning.adaptive).toBe(true);
+      expect(capabilities?.reasoning.efforts).toEqual(expect.arrayContaining(['low', 'high']));
+      expect(supportsCompactBeta(modelId)).toBe(true);
+    }
+  );
+
+  it('目录认定不支持 compaction 的模型（Haiku 4.5）不在白名单里', () => {
+    expect(anthropicModelCapabilities('claude-haiku-4-5')?.endpoints.messages.capabilities.compaction).toBe(false);
+    expect(supportsCompactBeta('claude-haiku-4-5')).toBe(false);
+  });
+
+  it.each([
+    'gpt-6-astra',
+    'gpt-6-sol',
+    'gpt-6-luna',
+    'gpt-6.1-sol',
+    'gpt-6.1-terra',
+    'gpt-6.2-astra',
+    'gpt-6.2-sol',
+    'gpt-6.3-astra',
+  ])('%s：Responses API 上接受 reasoning effort low / high，可与工具同用', (modelId) => {
+    const capabilities = openaiModelCapabilities(modelId)?.endpoints.responses?.capabilities;
+    expect(capabilities, `${modelId} 不在 @ai-sdk/openai 的目录里`).toBeDefined();
+    expect(capabilities?.reasoning.efforts).toEqual(expect.arrayContaining(['low', 'high']));
+    expect(capabilities?.tools.withReasoning).toBe(true);
+  });
+
+  it("不是每个 gpt-6 模型都接受 'none'，所以 getReasoningProviderOptions 永远不发它", () => {
+    const acceptsNone = (modelId: string) =>
+      openaiModelCapabilities(modelId)?.endpoints.responses?.capabilities.reasoning.efforts?.includes('none');
+    expect(acceptsNone('gpt-6-astra')).toBe(false);
+    expect(acceptsNone('gpt-6.1-sol')).toBe(false);
+    expect(acceptsNone('gpt-6.1-terra')).toBe(true);
+    for (const level of ['low', 'high'] as const) {
+      expect(getReasoningProviderOptions('openai', level).openai?.reasoningEffort).toBe(level);
+    }
   });
 });
 

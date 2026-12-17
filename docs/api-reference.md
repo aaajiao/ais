@@ -31,9 +31,10 @@ v1.10 起只接受 Claude 5 系列和 GPT-6 系列，v1.10.2 起 Claude 只保�
 | `claude-sonnet-5-5` | Claude Sonnet 5.5（默认对话模型） |
 | `claude-opus-5-5` | Claude Opus 5.5 |
 | `claude-haiku-5-5` | Claude Haiku 5.5（默认搜索翻译模型） |
-| `claude-fable-5-1` | Claude Fable 5.1（最强，成本最高） |
-| `gpt-6.1-sol` / `gpt-6-sol` | GPT-6 Sol（性能与成本平衡） |
-| `gpt-6-astra` | GPT-6 Astra（旗舰） |
+| `claude-fable-5-1` / `claude-fable-5-2` | Claude Fable 5.1 / 5.2（最强，成本最高） |
+| `gpt-6.2-sol` / `gpt-6.1-sol` / `gpt-6-sol` | GPT-6 Sol（性能与成本平衡） |
+| `gpt-6.3-astra` / `gpt-6.2-astra` / `gpt-6-astra` | GPT-6 Astra（旗舰） |
+| `gpt-6.1-terra` | GPT-6.1 Terra（快速高效，成本低于 Sol） |
 | `gpt-6-luna` | GPT-6 Luna（快速、低成本） |
 
 `model` / `extractionModel` / `searchExpansionModel` 传入不在范围内的 ID（例如旧版本客户端存下的 `claude-sonnet-4-6`、`gpt-5.5`）时，服务端回退到默认模型并记一条 warn log，不报错。

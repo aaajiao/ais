@@ -8,6 +8,7 @@ import handler from '../models.js';
  */
 const ANTHROPIC_MODELS = [
   { id: 'claude-fable-5-1', display_name: 'Claude Fable 5.1' },
+  { id: 'claude-fable-5-2', display_name: 'Claude Fable 5.2' },
   { id: 'claude-opus-5-5', display_name: 'Claude Opus 5.5' },
   { id: 'claude-sonnet-5-5', display_name: 'Claude Sonnet 5.5' },
   { id: 'claude-haiku-5-5', display_name: 'Claude Haiku 5.5' },
@@ -24,6 +25,10 @@ const OPENAI_MODELS = [
   'gpt-6-sol',
   'gpt-6-luna',
   'gpt-6.1-sol',
+  'gpt-6.1-terra',
+  'gpt-6.2-astra',
+  'gpt-6.2-sol',
+  'gpt-6.3-astra',
   'gpt-6-chat-latest',
   'gpt-5.5',
   'gpt-5.6-sol',
@@ -69,6 +74,7 @@ describe('GET /api/models', () => {
     const body = await getModels();
     expect(body.anthropic.map((model) => model.id).sort()).toEqual([
       'claude-fable-5-1',
+      'claude-fable-5-2',
       'claude-haiku-5-5',
       'claude-opus-5-5',
       'claude-sonnet-5-5',
@@ -77,8 +83,18 @@ describe('GET /api/models', () => {
 
   it('lists only GPT-6 chat models, newest version first', async () => {
     const body = await getModels();
-    expect(body.openai.map((model) => model.id)).toEqual(['gpt-6.1-sol', 'gpt-6-astra', 'gpt-6-luna', 'gpt-6-sol']);
-    expect(body.openai[0].name).toBe('GPT-6.1 Sol');
+    expect(body.openai.map((model) => model.id)).toEqual([
+      'gpt-6.3-astra',
+      'gpt-6.2-astra',
+      'gpt-6.2-sol',
+      'gpt-6.1-sol',
+      'gpt-6.1-terra',
+      'gpt-6-astra',
+      'gpt-6-luna',
+      'gpt-6-sol',
+    ]);
+    expect(body.openai[0].name).toBe('GPT-6.3 Astra');
+    expect(body.openai.find((model) => model.id === 'gpt-6.1-terra')?.name).toBe('GPT-6.1 Terra');
   });
 
   it('gives every listed model a description', async () => {

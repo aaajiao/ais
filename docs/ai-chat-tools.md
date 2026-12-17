@@ -105,7 +105,7 @@
 
 v1.2.2 实证：当年的 gpt-5.4 在 Responses API 下默认 `reasoning_effort: 'none'`，模型几乎不做内部规划，问"什么作品在 london"完全不调 `search_editions`。从那以后的规则：**永远显式传 effort，不依赖服务端默认值**。
 
-GPT-6 四个模型（`gpt-6-astra` / `gpt-6.1-sol` / `gpt-6-sol` / `gpt-6-luna`）文档默认是 `medium`（Astra 未写明），都接受 `low` / `high`。**永远不发 `none`**：`gpt-6-astra` / `gpt-6.1-sol` 不支持，@ai-sdk/openai 会带 warning 静默丢弃，退回服务端默认值；`gpt-6-sol` / `gpt-6-luna` 支持 `none`，但那会重现 v1.2.2 的不调工具问题。
+GPT-6 最初的四个模型（`gpt-6-astra` / `gpt-6.1-sol` / `gpt-6-sol` / `gpt-6-luna`）文档默认是 `medium`（Astra 未写明），都接受 `low` / `high`。后来出现在账号里的 `gpt-6.1-terra`、`gpt-6.2-astra`、`gpt-6.2-sol`、`gpt-6.3-astra` 同样接受 `low` / `high`（依据 @ai-sdk/openai 4.0.134 的模型目录 `openaiModelCapabilities`，`model-provider.test.ts` 守护）。**永远不发 `none`**：各代 Astra 和 `gpt-6.1-sol` / `gpt-6.2-sol` 不支持，@ai-sdk/openai 会带 warning 静默丢弃，退回服务端默认值；`gpt-6-sol` / `gpt-6-luna` / `gpt-6.1-terra` 支持 `none`，但那会重现 v1.2.2 的不调工具问题。
 
 `reasoningSummary: null`：AI SDK 7 对非 `none` effort 默认开 detailed 摘要，显式关掉。
 
@@ -303,7 +303,7 @@ search_editions internally matches by name, city, AND country.
 
 ## Context Management（仅 compact-supported Claude 子集 + OpenAI 兜底）
 
-`contextManagement.compact_20260112` 是 Anthropic beta 特性，**只支持子集模型**。v1.10.2 起只允许 Claude 5.1 / 5.5 这一代，白名单就是这几个（Fable 5.1 / Mythos 5.1 / Opus 5.5 / Sonnet 5.5 / Haiku 5.5），文档里都支持；白名单之外的 Claude ID（例如之后新发布、尚未确认的版本）走客户端 token 截断兜底，跟 OpenAI 同款。
+`contextManagement.compact_20260112` 是 Anthropic beta 特性，**只支持子集模型**。v1.10.2 起只允许 Claude 5.1 / 5.5 这一代，白名单就是这几个（Fable 5.1 / Fable 5.2 / Mythos 5.1 / Opus 5.5 / Sonnet 5.5 / Haiku 5.5），文档里都支持；Fable 5.2 在 2026-12 加入，依据是 compaction 文档的行为说明和 @ai-sdk/anthropic 4.0.120 的模型目录（`anthropicModelCapabilities` 标 `compaction: true`），并由 `bun run smoke:live` 用真实 API 验证。Mythos 5.2 文档同样点名，但账号不可用、测不到，暂时不在白名单里。白名单之外的 Claude ID（例如之后新发布、尚未确认的版本）走客户端 token 截断兜底，跟 OpenAI 同款。
 
 历史教训（v1.5.x 修复）：曾按 `provider === 'anthropic'` 一刀切注入 compact，把 Haiku 4.5 / Sonnet 4.5 当主聊天模型时直接报 "Conversation too long" —— **即使历史为空也失败**，因为服务端拒收 beta flag 时把错误包装成 context overflow，迷惑性极高。修复后用 `supportsCompactBeta(modelId)` 显式 gate。
 

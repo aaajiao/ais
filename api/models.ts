@@ -209,6 +209,11 @@ function getOpenAIDescription(modelId: string): { en: string; zh: string } | und
     en: 'Fast and low cost',
     zh: '快速低成本'
   };
+  // GPT-6.1 Terra：OpenAI 定位为快速高效的模型，价格约为 Sol 的一半
+  if (modelId.endsWith('-terra')) return {
+    en: 'Fast and efficient, lower cost than Sol',
+    zh: '快速高效，成本低于 Sol'
+  };
   return undefined;
 }
 
