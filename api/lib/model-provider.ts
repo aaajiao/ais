@@ -17,9 +17,15 @@ export type ProviderName = 'anthropic' | 'openai';
  *
  * 只列允许使用的 5.1 / 5.5 代（文档里 5.0 代也支持，但 v1.10.2 起不再允许，4 系列同理）。新模型发布时
  * 先查文档确认进入支持列表，再加入这里。**不要靠 startsWith 推断**。
+ *
+ * claude-fable-5-2（2026-12 加入）：文档在 compaction 的行为说明里把 Fable 5.2 与下面几个模型并列，
+ * @ai-sdk/anthropic 4.0.120 的模型目录（`anthropicModelCapabilities`）也标 `compaction: true`；
+ * `bun run smoke:live` 用真实 API 验证。claude-mythos-5-2 文档同样点名，但当前账号不可用、
+ * 冒烟测不到，先不加（不在列表里只是退回客户端截断）。
  */
 const COMPACT_SUPPORTED_MODELS: ReadonlySet<string> = new Set([
   'claude-fable-5-1',
+  'claude-fable-5-2',
   'claude-mythos-5-1',
   'claude-opus-5-5',
   'claude-sonnet-5-5',
@@ -91,8 +97,10 @@ export function getProviderName(modelId: string): ProviderName {
  *   - display 用默认的 omitted：前端不展示 reasoning，省掉 thinking 文本流式时间。
  *
  * OpenAI（GPT-6 系列，Responses API）：
- *   - 四个 gpt-6 模型都接受 low / high；gpt-6-astra / gpt-6.1-sol 不接受 'none'
+ *   - 所有 gpt-6 模型（6 / 6.1 / 6.2 / 6.3 的 astra、sol、luna、terra）都接受 low / high；只有
+ *     gpt-6-sol / gpt-6-luna / gpt-6.1-terra 接受 'none'，各代 astra 与 gpt-6.1-sol / gpt-6.2-sol 不接受
  *     （SDK 会带 warning 静默丢弃，退回服务端默认值），所以永远不发 'none'。
+ *     依据：@ai-sdk/openai 4.0.134 的模型目录（`openaiModelCapabilities`），守护测试见 model-provider.test.ts。
  *   - reasoningSummary: null —— AI SDK 7 对非 none effort 默认开 detailed 摘要，显式关掉。
  *
  * 前提：modelId 已经过 resolveModelId（只有 Claude 5 / GPT-6），两家所有允许的模型都

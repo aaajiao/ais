@@ -43,7 +43,7 @@ updates:
       - dependency-name: "vercel"
         update-types:
           - "version-update:semver-major"
-      # The Node types are already on 26 while `engines` selects Node 24;
+      # The Node types follow the runtime major (`engines` selects Node 26);
       # a further major waits for a runtime upgrade.
       - dependency-name: "@types/node"
         update-types:

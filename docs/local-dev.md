@@ -3,12 +3,17 @@
 ## 前置要求
 
 - [Bun](https://bun.sh/) v1.4.5（锁文件 v3，CI 使用同一版本）
-- [Node.js](https://nodejs.org/) v24.24.0 或更新的 24.x 安全版本；`.node-version` / `.nvmrc` 和 CI 固定安全基线 24.24.0
+- [Node.js](https://nodejs.org/) v26.15.0 或更新的 26.x 安全版本（Node 26 LTS）；`.node-version` / `.nvmrc` 和 CI 固定安全基线 26.15.0
 - 项目内 [Vercel CLI](https://vercel.com/docs/cli) v62，通过 `bun start` / `bunx --no-install vercel` 使用
 - [Git](https://git-scm.com/)
 - 已部署的 Supabase 项目（见 `docs/database.md`）
 
-Node 24.24.0 包含 [2026-12-09 安全更新](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)，以及此前 11 月（24.22.3）和 10 月（24.22.1）的安全更新。Vercel 选择 24.x 主版本并管理补丁；构建日志会输出 `node --version`，函数实际版本需从运行日志核对。升级自管 Node 后应重启相应服务。
+Node 26.15.0 包含 [2026-12 安全更新](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)，以及此前 11 月（26.13.1）和 10 月（26.12.1）的安全更新。Vercel 按 `package.json` 的 `engines.node` 选择 26.x 主版本并管理补丁（它优先于 Project Settings 里的 Node 版本，两处不一致时构建日志会有一行提示）；构建日志会输出 `node --version`，函数实际版本需从运行日志核对。升级自管 Node 后应重启相应服务。
+
+Node 26 在 Vercel 上的两点差异（2026-12 从 24 升上来时核对过）：
+
+- 只影响 Node 函数（`api/export/*`、`api/import/*`、`api/cron/backup`、`api/fetch-title`）。聊天、模型列表、公开链接等 `runtime: 'edge'` 的路由不跑在 Node 上。
+- 函数里的内置 `fetch` 换成 Undici 8，对支持的服务器默认走 HTTP/2。如果某个上游在 HTTP/2 下出问题，在 Vercel 环境变量里设 `VERCEL_FETCH_DISABLE_H2=1` 后重新部署可退回 HTTP/1.1（[Vercel 说明](https://vercel.com/changelog/node-js-26-lts-is-now-generally-available-on-vercel)）。
 
 ```bash
 # 安装 Vercel CLI（如未安装）
@@ -299,11 +304,11 @@ vercel build && vercel dev --local-config vercel-dev.json
 ## 依赖升级约束
 
 - AI SDK 7、React adapter 4、Anthropic/OpenAI provider 4 和 provider-utils 5 一起升级，保持同一代协议。聊天接口迁移见 `docs/ai-chat-tools.md`。
-- Puppeteer 与 puppeteer-core 固定 `25.11.0`，匹配 `@sparticuz/chromium-min 153.0.0`；后者及 `api/export/pdf.ts` 的下载包地址必须一起更新。下一个可配对的组合是 `@sparticuz/chromium-min 158.0.1` 与 Puppeteer `25.19.0`（Chrome 158）；中间的 Puppeteer 25.12–25.18 对应 Chrome 154–157，没有对应的 Chromium 包，不混用。
+- Puppeteer 与 puppeteer-core 固定 `25.19.0`（Chrome 158），匹配 `@sparticuz/chromium-min 158.0.1`；后者及 `api/export/pdf.ts` 的下载包地址必须一起更新。配对方法：`node_modules/puppeteer-core/lib/puppeteer/revisions.js` 里的 Chrome 主版本要等于 Chromium 包的主版本，没有对应 Chromium 包的 Puppeteer 版本不用（25.12–25.18 对应 Chrome 154–157，就没有包）。Puppeteer 26 是主版本升级，等出现对应的 Chromium 包再评估。升级后用新旧两套各渲染一次同一份 catalog HTML 对比 PDF（153 → 158 时除 Producer 和时间戳外逐字节相同），再在 Vercel 部署上真实导出一次。
 - `@supabase/supabase-js` 使用精确版本；`@types/jszip` 已移除，JSZip 自带类型。
 - `package.json` 中按版本范围限定的 overrides 用于更新 Vercel 工具链固定的间接依赖：AJV 8、js-yaml 4、minimatch 10、path-to-regexp 6/8、tar 7、tsx 4、undici 5 与 smol-toml 1。保持各依赖原有主版本；上游解除旧版本固定后可删除对应规则。
 - `vercel`、`@vercel/node` 与 `@vercel/build-utils` 属于开发/构建依赖。安全审计需区分 `bun audit` 与 `bun audit --production`；命中公告还需核对实际执行路径。
-- 2026-12-17 刷新后 `bun audit --production` 剩 4 条，都没有同主版本的修复：`css-what@6.2.2`（`open-graph-scraper > cheerio`，修复在 8.1.0；选择器来自库自身代码，不来自抓取的页面）和旧版 `zod`（`@vercel/blob > @vercel/oidc > @vercel/cli-config` 固定 4.1.11，`puppeteer-core > chromium-bidi` 使用 3.x；校验的是本地配置和本机 Chromium 的协议消息）。完整审计共 51 条，其余 47 条都在开发/构建工具链：`undici@5.29.0` 及其 `@fastify/busboy@2.1.1`、`tar@7`、`glob`、`minimatch`、`semver` 被 Vercel CLI / Node builder 固定在旧主版本，等待上游升级，避免强制跨主版本替换构建器内部实现。
+- 2026-12-17 刷新后 `bun audit --production` 剩 4 条，都没有同主版本的修复：`css-what@6.2.2`（`open-graph-scraper > cheerio`，修复在 8.1.0；选择器来自库自身代码，不来自抓取的页面）和旧版 `zod`（`@vercel/blob > @vercel/oidc > @vercel/cli-config` 固定 4.1.11，校验的是本地配置；`chromium-bidi` 随 Puppeteer 25.19.0 已换到修复后的 zod 4）。完整审计共 51 条，其余 47 条都在开发/构建工具链：`undici@5.29.0` 及其 `@fastify/busboy@2.1.1`、`tar@7`、`glob`、`minimatch`、`semver` 被 Vercel CLI / Node builder 固定在旧主版本，等待上游升级，避免强制跨主版本替换构建器内部实现。
 
 ### 例行更新
 
