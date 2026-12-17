@@ -212,6 +212,9 @@ bunx supabase gen types typescript --project-id <id> > src/lib/database.types.ts
 
 跳一步就意味着 DB ↔ schema ↔ tool ↔ prompt ↔ 外部 API 间出现漂移（v1.2.0–v1.3.x 一连串 GPT 失败的根因）。**完整 checklist 见 [docs/database.md `添加 / 修改数据库字段（强制 checklist）`](docs/database.md#添加--修改数据库字段强制-checklist)**。
 
+### 升级依赖
+Dependabot 每周一提 PR（`.github/dependabot.yml`：minor / patch 合并一个，major 各一个，只提发布满 3 天的版本）。AI SDK 一族、Puppeteer + Chromium 包、两个 TypeScript 编译器、Vercel builder 在 ignore 列表里，必须按约束手动成组升级。手动刷新用 `bun update --minimum-release-age=259200`，安全公告看 `bun audit` / `bun audit --production`（GitHub 依赖图不读 `bun.lock`）。**约束与现状见 [docs/local-dev.md `依赖升级约束`](docs/local-dev.md#依赖升级约束)**。
+
 ## Documentation
 
 | 文档 | 内容 |
