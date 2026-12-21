@@ -5,6 +5,7 @@
 
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import ogs from 'open-graph-scraper';
+import { verifyAuth } from './lib/auth.js';
 
 // Record the managed runtime patch in private deployment logs on cold start.
 if (process.env.VERCEL === '1') {
@@ -23,6 +24,14 @@ export default async function handler(
 ) {
   if (req.method !== 'GET') {
     return res.status(405).json({ title: null, error: 'Method not allowed' });
+  }
+
+  // Signed-in, allow-listed users only: without this anyone could make the
+  // function fetch and parse arbitrary pages (open-graph-scraper -> cheerio ->
+  // parse5 7, which has an unfixed DoS advisory, GHSA-wp8c-jm64-5g84).
+  const authResult = await verifyAuth(req);
+  if (!authResult.success) {
+    return res.status(401).json({ title: null, error: authResult.error || 'Unauthorized' });
   }
 
   const { url } = req.query;

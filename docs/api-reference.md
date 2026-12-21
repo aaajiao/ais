@@ -622,6 +622,8 @@ GET /api/fetch-title?url=<URL>
 
 获取网页的标题，用于外部链接添加时自动填充链接名称。
 
+**认证**：需要 `Authorization: Bearer <supabase access token>`，且邮箱在 `ALLOWED_EMAILS` 内；否则返回 401（`{ title: null, error }`），前端回退到从 URL 提取名称。不鉴权时任何人都能让函数抓取并解析任意网页。
+
 **参数**
 
 | 字段 | 类型 | 必填 | 说明 |
