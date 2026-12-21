@@ -15,20 +15,26 @@ export type ProviderName = 'anthropic' | 'openai';
  * 关键铁律：把 compact_20260112 发给**不在此列表**的 Claude 模型会被服务端拒，错误以
  * "context too long" 形式上抛 —— 即使对话历史是空的也会失败，迷惑性极高（v1.x 实证）。
  *
- * 只列允许使用的 5.1 / 5.5 代（文档里 5.0 代也支持，但 v1.10.2 起不再允许，4 系列同理）。新模型发布时
+ * 只列允许使用的 5.1 代及之后的模型（文档里 5.0 代也支持，但 v1.10.2 起不再允许，4 系列同理）。新模型发布时
  * 先查文档确认进入支持列表，再加入这里。**不要靠 startsWith 推断**。
  *
  * claude-fable-5-2（2026-12 加入）：文档在 compaction 的行为说明里把 Fable 5.2 与下面几个模型并列，
  * @ai-sdk/anthropic 4.0.120 的模型目录（`anthropicModelCapabilities`）也标 `compaction: true`；
  * `bun run smoke:live` 用真实 API 验证。claude-mythos-5-2 文档同样点名，但当前账号不可用、
  * 冒烟测不到，先不加（不在列表里只是退回客户端截断）。
+ *
+ * claude-opus-5-6 / claude-sonnet-5-6（2026-12 加入）：文档在 compaction 的行为说明里点名，示例代码也用
+ * Opus 5.6。项目当前的 @ai-sdk/anthropic 4.0.120 目录还不认识这两个 ID（4.0.127 起标 `compaction: true`），
+ * 但生成的请求体与 5.5 代只差模型 ID（守护 `api/__tests__/chat.test.ts`）。
  */
 const COMPACT_SUPPORTED_MODELS: ReadonlySet<string> = new Set([
   'claude-fable-5-1',
   'claude-fable-5-2',
   'claude-mythos-5-1',
   'claude-opus-5-5',
+  'claude-opus-5-6',
   'claude-sonnet-5-5',
+  'claude-sonnet-5-6',
   'claude-haiku-5-5',
 ]);
 
