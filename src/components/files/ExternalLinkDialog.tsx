@@ -5,7 +5,7 @@
 import { useState, useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { insertIntoTable, insertIntoTableNoReturn, updateTable, getCurrentUserId, type EditionFilesInsert, type EditionHistoryInsert } from '@/lib/supabase';
+import { supabase, insertIntoTable, insertIntoTableNoReturn, updateTable, getCurrentUserId, type EditionFilesInsert, type EditionHistoryInsert } from '@/lib/supabase';
 import { queryKeys } from '@/lib/queryKeys';
 import { detectLinkType } from '@/lib/imageCompressor';
 import type { FileType, FileSourceType } from '@/lib/database.types';
@@ -89,7 +89,10 @@ export default function ExternalLinkDialog({
 
     setFetchingTitle(true);
     try {
-      const response = await fetch(`/api/fetch-title?url=${encodeURIComponent(urlStr)}`);
+      const { data: { session } } = await supabase.auth.getSession();
+      const response = await fetch(`/api/fetch-title?url=${encodeURIComponent(urlStr)}`, {
+        headers: { Authorization: `Bearer ${session?.access_token || ''}` },
+      });
       const data = await response.json();
 
       if (data.title) {
