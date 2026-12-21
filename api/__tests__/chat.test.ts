@@ -122,6 +122,48 @@ describe('Anthropic 流式请求体：eager tool input streaming', () => {
   });
 });
 
+describe('Anthropic 流式请求体：服务端 compaction', () => {
+  // 5.6 代不在 @ai-sdk/anthropic 4.0.120 的模型目录里：确认 SDK 不会因此丢掉 compaction 或改写 thinking
+  it.each(['claude-opus-5-5', 'claude-opus-5-6', 'claude-sonnet-5-5', 'claude-sonnet-5-6'])(
+    '%s：compact_20260112、beta header、adaptive thinking 都原样发出',
+    async (modelId) => {
+      for (const [thinkingEnabled, effort] of [[false, 'low'], [true, 'high']] as const) {
+        const requests: Array<{ beta: string | null; body: Record<string, unknown> }> = [];
+        const anthropic = createAnthropic({
+          apiKey: 'test-key',
+          fetch: async (_url, init) => {
+            requests.push({
+              beta: new Headers(init?.headers).get('anthropic-beta'),
+              body: JSON.parse(String(init?.body)),
+            });
+            throw new Error('request captured');
+          },
+        });
+        const options = buildProviderOptions(thinkingEnabled, 'anthropic');
+        const result = streamText({
+          model: anthropic(modelId),
+          messages: [{ role: 'user', content: '列出所有画廊' }],
+          providerOptions: {
+            anthropic: { ...options.anthropic, contextManagement: { edits: [{ type: 'compact_20260112' }] } },
+          },
+          maxRetries: 0,
+          onError: () => {},
+        });
+        await result.consumeStream();
+
+        expect(requests).toHaveLength(1);
+        expect(requests[0].beta).toContain('compact-2026-01-12');
+        expect(requests[0].body).toMatchObject({
+          model: modelId,
+          thinking: { type: 'adaptive' },
+          output_config: { effort },
+          context_management: { edits: [{ type: 'compact_20260112' }] },
+        });
+      }
+    }
+  );
+});
+
 describe('buildSystemMessage', () => {
   // P0-1: cacheControl 注入 —— Anthropic 走 ephemeral，OpenAI 不动
   it('returns plain string for openai (no cacheControl in request body)', () => {

@@ -24,12 +24,13 @@ POST /api/chat
 
 ### 支持的模型
 
-v1.10 起只接受 Claude 5 系列和 GPT-6 系列，v1.10.2 起 Claude 只保留 5.1 / 5.5 这一代（规则在 `api/lib/model-ids.ts`）。Claude 5 的模型 ID 不带日期后缀。`/api/models` 返回当前账号实际可用的列表。
+v1.10 起只接受 Claude 5 系列和 GPT-6 系列，v1.10.2 起 Claude 只保留 5.1 代及之后（规则在 `api/lib/model-ids.ts`）。Claude 5 的模型 ID 不带日期后缀。`/api/models` 返回当前账号实际可用的列表。
 
 | 模型 ID | 说明 |
 |---------|------|
 | `claude-sonnet-5-5` | Claude Sonnet 5.5（默认对话模型） |
-| `claude-opus-5-5` | Claude Opus 5.5 |
+| `claude-sonnet-5-6` | Claude Sonnet 5.6 |
+| `claude-opus-5-5` / `claude-opus-5-6` | Claude Opus 5.5 / 5.6 |
 | `claude-haiku-5-5` | Claude Haiku 5.5（默认搜索翻译模型） |
 | `claude-fable-5-1` / `claude-fable-5-2` | Claude Fable 5.1 / 5.2（最强，成本最高） |
 | `gpt-6.2-sol` / `gpt-6.1-sol` / `gpt-6-sol` | GPT-6 Sol（性能与成本平衡） |

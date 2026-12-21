@@ -303,7 +303,7 @@ search_editions internally matches by name, city, AND country.
 
 ## Context Management（仅 compact-supported Claude 子集 + OpenAI 兜底）
 
-`contextManagement.compact_20260112` 是 Anthropic beta 特性，**只支持子集模型**。v1.10.2 起只允许 Claude 5.1 / 5.5 这一代，白名单就是这几个（Fable 5.1 / Fable 5.2 / Mythos 5.1 / Opus 5.5 / Sonnet 5.5 / Haiku 5.5），文档里都支持；Fable 5.2 在 2026-12 加入，依据是 compaction 文档的行为说明和 @ai-sdk/anthropic 4.0.120 的模型目录（`anthropicModelCapabilities` 标 `compaction: true`），并由 `bun run smoke:live` 用真实 API 验证。Mythos 5.2 文档同样点名，但账号不可用、测不到，暂时不在白名单里。白名单之外的 Claude ID（例如之后新发布、尚未确认的版本）走客户端 token 截断兜底，跟 OpenAI 同款。
+`contextManagement.compact_20260112` 是 Anthropic beta 特性，**只支持子集模型**。v1.10.2 起只允许 Claude 5.1 代及之后，白名单就是这几个（Fable 5.1 / Fable 5.2 / Mythos 5.1 / Opus 5.5 / Opus 5.6 / Sonnet 5.5 / Sonnet 5.6 / Haiku 5.5），文档里都支持；Fable 5.2 在 2026-12 加入，依据是 compaction 文档的行为说明和 @ai-sdk/anthropic 4.0.120 的模型目录（`anthropicModelCapabilities` 标 `compaction: true`），并由 `bun run smoke:live` 用真实 API 验证。Opus 5.6 / Sonnet 5.6 同月加入，依据是同一篇文档；@ai-sdk/anthropic 4.0.120 的目录还不认识它们（4.0.127 起才有），但生成的请求体与 5.5 代只差模型 ID，不需要为此升级 SDK。Mythos 5.2 文档同样点名，但账号不可用、测不到，暂时不在白名单里。白名单之外的 Claude ID（例如之后新发布、尚未确认的版本）走客户端 token 截断兜底，跟 OpenAI 同款。
 
 历史教训（v1.5.x 修复）：曾按 `provider === 'anthropic'` 一刀切注入 compact，把 Haiku 4.5 / Sonnet 4.5 当主聊天模型时直接报 "Conversation too long" —— **即使历史为空也失败**，因为服务端拒收 beta flag 时把错误包装成 context overflow，迷惑性极高。修复后用 `supportsCompactBeta(modelId)` 显式 gate。
 

@@ -19,7 +19,7 @@ import {
  * 修复后用 supportsCompactBeta(modelId) 显式判断。这组测试**钉死**白名单内容，
  * 防止以后改成 startsWith / 模糊匹配。
  *
- * 维护说明：白名单只列允许使用的模型（v1.10.2 起是 Claude 5.1 / 5.5 代）。Anthropic
+ * 维护说明：白名单只列允许使用的模型（v1.10.2 起是 Claude 5.1 代及之后）。Anthropic
  * 发布新版本时查 compaction 文档确认支持后再扩 list；"NOT supported" 用例也要同步更新。
  */
 describe('supportsCompactBeta — model whitelist', () => {
@@ -28,7 +28,9 @@ describe('supportsCompactBeta — model whitelist', () => {
     'claude-fable-5-2',
     'claude-mythos-5-1',
     'claude-opus-5-5',
+    'claude-opus-5-6',
     'claude-sonnet-5-5',
+    'claude-sonnet-5-6',
     'claude-haiku-5-5',
   ])('%s supported', (modelId) => {
     expect(supportsCompactBeta(modelId)).toBe(true);
@@ -58,7 +60,8 @@ describe('supportsCompactBeta — model whitelist', () => {
 
   it('未知 / 空 modelId NOT supported（防御默认，不靠前缀推断）', () => {
     expect(supportsCompactBeta('')).toBe(false);
-    expect(supportsCompactBeta('claude-sonnet-5-6')).toBe(false);
+    expect(supportsCompactBeta('claude-sonnet-5-7')).toBe(false);
+    expect(supportsCompactBeta('claude-opus-5-6-20261201')).toBe(false);
     expect(supportsCompactBeta('claude-future-9-9')).toBe(false);
     expect(supportsCompactBeta('claude-')).toBe(false);
   });
@@ -79,7 +82,8 @@ describe('supportsCompactBeta — model whitelist', () => {
  * - COMPACT_SUPPORTED_MODELS 里的模型必须支持 compaction
  *
  * 目录是 SDK 对各家文档的整理，不发任何请求。升级 AI SDK 后这里变红，说明上游对某个模型的
- * 认定变了：先查官方文档，再决定改白名单还是改测试。目录不认识的模型（如 Mythos）查不到，不在此列。
+ * 认定变了：先查官方文档，再决定改白名单还是改测试。目录不认识的模型（如 Mythos）查不到，不在此列；
+ * claude-opus-5-6 / claude-sonnet-5-6 从 @ai-sdk/anthropic 4.0.127 起进目录，SDK 升上去后加进下面的列表。
  */
 describe('AI SDK 模型目录与本项目的假设一致', () => {
   it.each(['claude-fable-5-1', 'claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'])(
