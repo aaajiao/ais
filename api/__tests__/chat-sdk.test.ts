@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAnthropic } from '@ai-sdk/anthropic';
 import { DefaultChatTransport, readUIMessageStream, tool, type ToolSet, type UIMessage } from 'ai';
 import { MockLanguageModelV4, simulateReadableStream } from 'ai/test';
 import { z } from 'zod';
@@ -127,7 +128,7 @@ describe('AI SDK 7 chat HTTP stream and tool loop', () => {
       const result = await sendChat(staleModelId);
 
       expect(result.errors).toEqual([]);
-      expect(models.getModel).toHaveBeenCalledWith('claude-sonnet-5-5');
+      expect(models.getModel).toHaveBeenCalledWith('claude-sonnet-5-6');
       expect(model.doStreamCalls[0].providerOptions).toEqual({
         anthropic: { thinking: { type: 'adaptive' }, effort: 'low', toolStreaming: false, ...compaction },
       });
@@ -170,6 +171,47 @@ describe('AI SDK 7 chat HTTP stream and tool loop', () => {
     expect(result.errors).toEqual([]);
     expect(result.finalMessage?.parts.some(part => part.type === 'reasoning')).toBe(expectReasoning);
     expect(result.finalMessage?.parts).toContainEqual({ type: 'text', text: '找到 2 件作品。', state: 'done' });
+  });
+
+  it('marks the server-side compaction summary so the chat UI can hide it (real Anthropic SSE)', async () => {
+    // MessageBubble 靠 providerMetadata.anthropic.type === 'compaction' 隐藏摘要；升级 SDK 后标记变了要在这里发现
+    const events = [
+      {
+        type: 'message_start',
+        message: {
+          id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-6', content: [],
+          stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 },
+        },
+      },
+      { type: 'content_block_start', index: 0, content_block: { type: 'compaction', content: null } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'compaction_delta', content: 'SUMMARY OF EARLIER TURNS' } },
+      { type: 'content_block_stop', index: 0 },
+      { type: 'content_block_start', index: 1, content_block: { type: 'text', text: '' } },
+      { type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: '找到 2 件作品。' } },
+      { type: 'content_block_stop', index: 1 },
+      { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 5 } },
+      { type: 'message_stop' },
+    ];
+    const body = events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('');
+    const anthropic = createAnthropic({
+      apiKey: 'test-key',
+      fetch: async () => new Response(body, { headers: { 'content-type': 'text/event-stream' } }),
+    });
+    vi.spyOn(models, 'getModel').mockReturnValue(anthropic('claude-sonnet-5-6'));
+    vi.spyOn(toolRegistry, 'createTools').mockReturnValue({} as ReturnType<typeof toolRegistry.createTools>);
+
+    const result = await sendChat('claude-sonnet-5-6');
+
+    expect(result.errors).toEqual([]);
+    expect(result.finalMessage?.parts.filter((part) => part.type === 'text')).toEqual([
+      {
+        type: 'text',
+        text: 'SUMMARY OF EARLIER TURNS',
+        providerMetadata: { anthropic: { type: 'compaction' } },
+        state: 'done',
+      },
+      { type: 'text', text: '找到 2 件作品。', state: 'done' },
+    ]);
   });
 
   it('executes search, streams the confirmation card, and stops before another model step', async () => {

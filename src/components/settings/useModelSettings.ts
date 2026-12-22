@@ -16,7 +16,7 @@ export interface ModelInfo {
 export interface ModelsResponse {
   anthropic: ModelInfo[];
   openai: ModelInfo[];
-  /** 主聊天默认模型 ID（后端 DEFAULT_MODEL，当前 Sonnet 5.5） */
+  /** 主聊天默认模型 ID（后端 DEFAULT_MODEL，当前 Sonnet 5.6） */
   defaultModel: string | null;
   /** 翻译 / 搜索扩展默认模型 ID（后端 DEFAULT_EXPANSION_MODEL，当前 Haiku 5.5） */
   defaultExpansionModel: string | null;
