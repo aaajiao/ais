@@ -128,7 +128,7 @@ describe('AI SDK 7 chat HTTP stream and tool loop', () => {
       const result = await sendChat(staleModelId);
 
       expect(result.errors).toEqual([]);
-      expect(models.getModel).toHaveBeenCalledWith('claude-sonnet-5-5');
+      expect(models.getModel).toHaveBeenCalledWith('claude-sonnet-5-6');
       expect(model.doStreamCalls[0].providerOptions).toEqual({
         anthropic: { thinking: { type: 'adaptive' }, effort: 'low', toolStreaming: false, ...compaction },
       });

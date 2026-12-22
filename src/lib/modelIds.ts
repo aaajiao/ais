@@ -6,7 +6,7 @@
  */
 
 /** 主聊天默认模型（后端 DEFAULT_MODEL） */
-export const DEFAULT_CHAT_MODEL = 'claude-sonnet-5-5';
+export const DEFAULT_CHAT_MODEL = 'claude-sonnet-5-6';
 
 /** 搜索扩展默认模型（后端 DEFAULT_EXPANSION_MODEL） */
 export const DEFAULT_SEARCH_EXPANSION_MODEL = 'claude-haiku-5-5';

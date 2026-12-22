@@ -11,6 +11,7 @@ const ANTHROPIC_MODELS = [
   { id: 'claude-fable-5-2', display_name: 'Claude Fable 5.2' },
   { id: 'claude-opus-5-5', display_name: 'Claude Opus 5.5' },
   { id: 'claude-sonnet-5-5', display_name: 'Claude Sonnet 5.5' },
+  { id: 'claude-sonnet-5-6', display_name: 'Claude Sonnet 5.6' },
   { id: 'claude-haiku-5-5', display_name: 'Claude Haiku 5.5' },
   { id: 'claude-fable-5', display_name: 'Claude Fable 5' },
   { id: 'claude-opus-5', display_name: 'Claude Opus 5' },
@@ -78,6 +79,7 @@ describe('GET /api/models', () => {
       'claude-haiku-5-5',
       'claude-opus-5-5',
       'claude-sonnet-5-5',
+      'claude-sonnet-5-6',
     ]);
   });
 
@@ -106,7 +108,7 @@ describe('GET /api/models', () => {
 
   it('returns the Claude 5 defaults', async () => {
     const body = await getModels();
-    expect(body.defaultModel).toBe('claude-sonnet-5-5');
+    expect(body.defaultModel).toBe('claude-sonnet-5-6');
     expect(body.defaultExpansionModel).toBe('claude-haiku-5-5');
   });
 

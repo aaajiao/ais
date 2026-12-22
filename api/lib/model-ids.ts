@@ -11,7 +11,7 @@
  */
 
 // 默认主聊天模型（URL 提取默认跟随主模型）
-export const DEFAULT_MODEL = 'claude-sonnet-5-5';
+export const DEFAULT_MODEL = 'claude-sonnet-5-6';
 
 // 默认搜索扩展模型（后台翻译材料 / 类型搜索词的快速模型）
 export const DEFAULT_EXPANSION_MODEL = 'claude-haiku-5-5';

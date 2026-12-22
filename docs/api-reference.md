@@ -15,7 +15,7 @@ POST /api/chat
 ```typescript
 {
   messages: UIMessage[];           // 对话历史
-  model?: string;                  // 聊天模型 ID，默认 claude-sonnet-5-5
+  model?: string;                  // 聊天模型 ID，默认 claude-sonnet-5-6
   extractionModel?: string;        // URL 导入提取模型（默认使用 model）
   searchExpansionModel?: string;   // 搜索翻译模型（默认 claude-haiku-5-5）
   artistName?: string;             // 项目名称，用于系统提示词（默认 "aaajiao"）
@@ -28,8 +28,8 @@ v1.10 起只接受 Claude 5 系列和 GPT-6 系列，v1.10.2 起 Claude 只保�
 
 | 模型 ID | 说明 |
 |---------|------|
-| `claude-sonnet-5-5` | Claude Sonnet 5.5（默认对话模型） |
-| `claude-sonnet-5-6` | Claude Sonnet 5.6 |
+| `claude-sonnet-5-6` | Claude Sonnet 5.6（默认对话模型） |
+| `claude-sonnet-5-5` | Claude Sonnet 5.5 |
 | `claude-opus-5-5` / `claude-opus-5-6` | Claude Opus 5.5 / 5.6 |
 | `claude-haiku-5-5` | Claude Haiku 5.5（默认搜索翻译模型） |
 | `claude-fable-5-1` / `claude-fable-5-2` | Claude Fable 5.1 / 5.2（最强，成本最高） |
@@ -50,7 +50,7 @@ v1.10 起只接受 Claude 5 系列和 GPT-6 系列，v1.10.2 起 Claude 只保�
 
 | 用途 | 参数 | localStorage Key | 默认值 |
 |------|------|------------------|--------|
-| 对话 | `model` | `ai-model` | `claude-sonnet-5-5` |
+| 对话 | `model` | `ai-model` | `claude-sonnet-5-6` |
 | URL 导入提取 | `extractionModel` | `extraction-model` | 使用对话模型 |
 | 搜索翻译 | `searchExpansionModel` | `search-expansion-model` | `claude-haiku-5-5` |
 
