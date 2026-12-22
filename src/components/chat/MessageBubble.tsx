@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import type { UIMessage } from 'ai';
+import { isCompactionSummary } from '@/lib/chatUtils';
 import EditableConfirmCard, { type ConfirmCardData } from './EditableConfirmCard';
 import { StreamdownMarkdown } from './MemoizedMarkdown';
 import { invalidateOnEditionEdit } from '@/lib/cacheInvalidation';
@@ -61,10 +62,11 @@ function getToolName(part: ToolPart): string {
 const MessageBubble = memo(function MessageBubble({ message, onConfirmUpdate }: MessageBubbleProps) {
   const isUser = message.role === 'user';
 
-  // 缓存文本内容计算
+  // 缓存文本内容计算（服务端 compaction 的摘要不显示）
   const textContent = useMemo(() => {
     return message.parts
-      ?.filter(isTextPart)
+      ?.filter(part => !isCompactionSummary(part))
+      .filter(isTextPart)
       .map(part => part.text)
       .join('') || '';
   }, [message.parts]);
@@ -73,6 +75,9 @@ const MessageBubble = memo(function MessageBubble({ message, onConfirmUpdate }: 
   const toolParts = useMemo(() => {
     return (message.parts?.filter(isToolPart) || []) as ToolPart[];
   }, [message.parts]);
+
+  // 还没有可显示的内容（例如正在生成 compaction 摘要）时不画空气泡，等待状态由加载指示器表示
+  if (!isUser && !textContent && toolParts.length === 0) return null;
 
   return (
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>

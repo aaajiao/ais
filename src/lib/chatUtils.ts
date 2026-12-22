@@ -10,6 +10,17 @@ export interface MessageGroup {
 }
 
 /**
+ * 是否为 Anthropic 服务端 compaction 的摘要。
+ *
+ * compaction 触发时，SDK 把摘要作为带 `anthropic.type === 'compaction'` 标记的 text part 流回来，
+ * 排在回答前面。它只用于下一轮替代被压缩的历史（回传规则见 api/lib/message-utils.ts），
+ * 所以界面上不显示，但必须留在 message.parts 和 localStorage 里，不能删。
+ */
+export function isCompactionSummary(part: UIMessage['parts'][number]): boolean {
+  return part.type === 'text' && part.providerMetadata?.anthropic?.type === 'compaction';
+}
+
+/**
  * 按日期分组消息
  * 参考 HistoryTimeline 的 getDateKey 逻辑
  */

@@ -305,6 +305,8 @@ search_editions internally matches by name, city, AND country.
 
 `contextManagement.compact_20260112` 是 Anthropic beta 特性，**只支持子集模型**。v1.10.2 起只允许 Claude 5.1 代及之后，白名单就是这几个（Fable 5.1 / Fable 5.2 / Mythos 5.1 / Opus 5.5 / Opus 5.6 / Sonnet 5.5 / Sonnet 5.6 / Haiku 5.5），文档里都支持；Fable 5.2 在 2026-12 加入，依据是 compaction 文档的行为说明和 @ai-sdk/anthropic 4.0.120 的模型目录（`anthropicModelCapabilities` 标 `compaction: true`），并由 `bun run smoke:live` 用真实 API 验证。Opus 5.6 / Sonnet 5.6 同月加入，依据是同一篇文档；@ai-sdk/anthropic 4.0.120 的目录还不认识它们（4.0.127 起才有），但生成的请求体与 5.5 代只差模型 ID，不需要为此升级 SDK。Mythos 5.2 文档同样点名，但账号不可用、测不到，暂时不在白名单里。白名单之外的 Claude ID（例如之后新发布、尚未确认的版本）走客户端 token 截断兜底，跟 OpenAI 同款。
 
+**摘要不显示在聊天里**：compaction 触发时，SDK 把摘要作为带 `providerMetadata.anthropic.type === 'compaction'` 的 text part 流给前端，排在回答前面。`MessageBubble` 用 `isCompactionSummary()`（`src/lib/chatUtils.ts`）跳过它；它仍留在 `message.parts` 和 localStorage 里，因为下一轮必须原样回传。不要在保存或发送前删掉它。守护测试：`src/components/chat/MessageBubble.test.tsx`（不显示）、`api/__tests__/chat-sdk.test.ts`（真实 Anthropic SSE 流到前端仍带标记）、`api/lib/__tests__/message-utils.test.ts`（回传）。
+
 历史教训（v1.5.x 修复）：曾按 `provider === 'anthropic'` 一刀切注入 compact，把 Haiku 4.5 / Sonnet 4.5 当主聊天模型时直接报 "Conversation too long" —— **即使历史为空也失败**，因为服务端拒收 beta flag 时把错误包装成 context overflow，迷惑性极高。修复后用 `supportsCompactBeta(modelId)` 显式 gate。
 
 | 路径 | 长上下文处理 |
