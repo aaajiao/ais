@@ -646,12 +646,13 @@ GET /api/fetch-title?url=<URL>
 2. `twitter:title` (Twitter Card)
 3. `dc:title` (Dublin Core)
 4. `<title>` 标签
+5. `<meta name="title">`
 
 **技术说明**
 
-- 使用 `open-graph-scraper` 库
-- 超时设置：5 秒
-- Runtime：Node.js（因库依赖）
+- `api/lib/public-page.ts` 抓取网页：总超时 5 秒，最多读 2 MB，最多 10 次重定向。只连公网地址，IP、域名解析结果和每次重定向都检查，防止被用来访问内网
+- `api/lib/page-title.ts` 用 `parse5` 解析，按 BOM、响应头、`<meta>` 的顺序识别编码（含 GBK / GB18030），都没有时按 UTF-8
+- Runtime：Node.js（连接时检查地址需要 `node:dns`）
 
 ---
 

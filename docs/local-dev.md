@@ -308,7 +308,7 @@ vercel build && vercel dev --local-config vercel-dev.json
 - `@supabase/supabase-js` 使用精确版本；`@types/jszip` 已移除，JSZip 自带类型。
 - `package.json` 中按版本范围限定的 overrides 用于更新 Vercel 工具链固定的间接依赖：AJV 8、js-yaml 4、minimatch 10、path-to-regexp 6/8、tar 7、tsx 4、undici 5 与 smol-toml 1。保持各依赖原有主版本；上游解除旧版本固定后可删除对应规则。
 - `vercel`、`@vercel/node` 与 `@vercel/build-utils` 属于开发/构建依赖。安全审计需区分 `bun audit` 与 `bun audit --production`；命中公告还需核对实际执行路径。
-- 2026-12-17 刷新后 `bun audit --production` 剩 4 条，都没有同主版本的修复：`css-what@6.2.2`（`open-graph-scraper > cheerio`，修复在 8.1.0；选择器来自库自身代码，不来自抓取的页面）和旧版 `zod`（`@vercel/blob > @vercel/oidc > @vercel/cli-config` 固定 4.1.11，校验的是本地配置；`chromium-bidi` 随 Puppeteer 25.19.0 已换到修复后的 zod 4）。完整审计共 51 条，其余 47 条都在开发/构建工具链：`undici@5.29.0` 及其 `@fastify/busboy@2.1.1`、`tar@7`、`glob`、`minimatch`、`semver` 被 Vercel CLI / Node builder 固定在旧主版本，等待上游升级，避免强制跨主版本替换构建器内部实现。
+- 2026-12-23 `bun audit --production` 剩 1 条：旧版 `zod`（`@vercel/blob > @vercel/oidc > @vercel/cli-config` 固定 4.1.11，校验的是本地配置；升级到 `@vercel/blob` 3 后消失）。同日用 `api/lib/public-page.ts` + `api/lib/page-title.ts`（`parse5` 8）替换了 `open-graph-scraper`：它依赖的 cheerio 1.2 固定在有公告的 css-what 6、domutils 3 和 parse5 7，上游没有可用的修复版本。完整审计共 47 条，其余 46 条都在开发/构建工具链：`undici@5.29.0` 及其 `@fastify/busboy@2.1.1`、`tar@7`、`glob`、`minimatch`、`semver` 被 Vercel CLI / Node builder 固定在旧主版本，等待上游升级，避免强制跨主版本替换构建器内部实现。
 
 ### 例行更新
 
