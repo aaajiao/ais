@@ -36,7 +36,7 @@
  * /api/export/backup/download 完成时（Phase 3 14 天提醒卡片依赖该字段）。
  */
 
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { VercelRequest, VercelResponse } from '../lib/vercel-http.js';
 import { createClient } from '@supabase/supabase-js';
 import { put } from '@vercel/blob';
 import { buildBackupZip } from '../lib/backup/zip-builder.js';

@@ -41,7 +41,7 @@
  * 用户看到 "恢复失败 X 步" + 已下载的回滚包 → 可以自助恢复。
  */
 
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { VercelRequest, VercelResponse } from '../lib/vercel-http.js';
 import { createClient } from '@supabase/supabase-js';
 import { verifyAuth, getHeader } from '../lib/auth.js';
 import { parseBackupZip, type ParsedBackup } from '../lib/backup/zip-parser.js';

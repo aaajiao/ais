@@ -1,6 +1,6 @@
 // Markdown 导出 API
 
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { VercelRequest, VercelResponse } from '../lib/vercel-http.js';
 import type { ExportRequest, ExportOptions } from '../../src/lib/exporters/index.js';
 import { generateFullMarkdown } from '../../src/lib/exporters/formatters.js';
 import { getSupabaseClient, fetchArtworkExportData } from './shared.js';

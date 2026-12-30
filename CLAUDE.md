@@ -6,7 +6,7 @@
 
 ```bash
 bun install           # 安装依赖
-bun start             # 启动开发（推荐，端口 3000）
+bun start             # 启动开发（推荐，端口 3000；需要本机装有 Vercel CLI）
 bun run build         # 构建生产版本
 bun run lint          # 代码检查
 bun run test:run      # 运行测试（使用 vitest）

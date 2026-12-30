@@ -1,7 +1,7 @@
 // 图片处理 API - 下载外部图片、压缩并上传到 Supabase Storage
 
 import { createClient } from '@supabase/supabase-js';
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { VercelRequest, VercelResponse } from '../lib/vercel-http.js';
 import sharp, { type OutputInfo } from 'sharp';
 import { verifyAuth } from '../lib/auth.js';
 

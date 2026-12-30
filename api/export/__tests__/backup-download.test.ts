@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { once } from 'node:events';
 import { PassThrough } from 'node:stream';
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { VercelRequest, VercelResponse } from '../../lib/vercel-http.js';
 import type { GetBlobResult } from '@vercel/blob';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

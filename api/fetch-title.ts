@@ -3,7 +3,7 @@
  * GET /api/fetch-title?url=https://example.com
  */
 
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { VercelRequest, VercelResponse } from './lib/vercel-http.js';
 import { verifyAuth } from './lib/auth.js';
 import { decodeHtml, extractPageTitle } from './lib/page-title.js';
 import { fetchPublicPage } from './lib/public-page.js';
