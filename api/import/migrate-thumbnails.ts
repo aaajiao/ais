@@ -1,7 +1,7 @@
 // 批量迁移缩略图 API - 处理已有作品的外部图片
 
 import { createClient } from '@supabase/supabase-js';
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { VercelRequest, VercelResponse } from '../lib/vercel-http.js';
 import { verifyAuth } from '../lib/auth.js';
 import { processExternalImage, isSupabaseUrl } from './process-image.js';
 

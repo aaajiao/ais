@@ -83,6 +83,7 @@ Use Node.js 26.15.0 or a newer 26.x security patch, together with Bun 1.4.5. The
 
 ```bash
 bun install
+bun add -g vercel  # Once: bun start uses the Vercel CLI installed on your machine
 bun start          # Frontend + API (port 3000)
 
 # Or run separately

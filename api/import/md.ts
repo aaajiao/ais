@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { VercelRequest, VercelResponse } from '../lib/vercel-http.js';
 import { verifyAuth } from '../lib/auth.js';
 import { processExternalImage, isSupabaseUrl } from './process-image.js';
 import {

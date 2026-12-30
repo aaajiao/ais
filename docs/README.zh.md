@@ -81,6 +81,7 @@
 
 ```bash
 bun install
+bun add -g vercel  # 只需一次：bun start 使用本机安装的 Vercel CLI
 bun start          # 前端 + API (port 3000)
 
 # 或分别启动

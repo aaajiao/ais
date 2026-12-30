@@ -36,7 +36,7 @@
  * - Cache-Control: no-store 防浏览器/中间缓存敏感数据
  */
 
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { VercelRequest, VercelResponse } from '../lib/vercel-http.js';
 import { createClient } from '@supabase/supabase-js';
 import { verifyAuth } from '../lib/auth.js';
 import { buildBackupZip } from '../lib/backup/zip-builder.js';

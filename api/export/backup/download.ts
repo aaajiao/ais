@@ -29,7 +29,7 @@
  *    （Phase 3 14 天提醒卡片靠这个字段判断"上次实际拿走时间"）
  */
 
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { VercelRequest, VercelResponse } from '../../lib/vercel-http.js';
 import { createClient } from '@supabase/supabase-js';
 import { get } from '@vercel/blob';
 import { Readable } from 'node:stream';

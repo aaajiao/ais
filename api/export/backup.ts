@@ -48,7 +48,7 @@
  * Vercel 自动从连接的 Blob Store 注入到运行时环境；@vercel/blob SDK 自动读取，无需手动传 token。
  */
 
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { VercelRequest, VercelResponse } from '../lib/vercel-http.js';
 import { createClient } from '@supabase/supabase-js';
 import { put } from '@vercel/blob';
 import { verifyAuth } from '../lib/auth.js';

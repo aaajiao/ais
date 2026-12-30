@@ -14,7 +14,7 @@
  *    POST { scope: 'single'|'selected', artworkIds: [...], format: 'pdf', options: {...} }
  */
 
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { VercelRequest, VercelResponse } from '../lib/vercel-http.js';
 import { verifyAuth } from '../lib/auth.js';
 import { getSupabaseClient, fetchArtworkExportData } from './shared.js';
 import { generateCatalogHTML, type CatalogItem, type CatalogOptions } from './catalog-template.js';
