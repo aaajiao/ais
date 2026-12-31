@@ -188,7 +188,7 @@ export default function Layout() {
           </nav>
         </div>
         {/* 英文界面的导航最长，iPad 横屏（1024 到 1279）放不下，这一组让位：对话只留图标，不放头像，间距收紧。
-            再宽一点先截短邮箱。退出按钮不能被挤出屏幕 */}
+            再宽一点先不放邮箱，再先截短它。退出按钮不能被挤出屏幕 */}
         <div className="flex items-center gap-2 pl-3 xl:gap-3 2xl:gap-4 min-w-0">
           {/* 桌面端对话按钮：切换侧边栏 */}
           <Button
@@ -221,7 +221,7 @@ export default function Layout() {
                 referrerPolicy="no-referrer"
               />
             )}
-            <span className="text-sm text-muted-foreground hidden xl:block min-w-0 truncate">
+            <span className="text-sm text-muted-foreground hidden min-[1366px]:block min-w-0 truncate">
               {user?.email}
             </span>
             <Button

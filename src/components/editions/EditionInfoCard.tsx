@@ -86,7 +86,7 @@ export const EditionInfoCard = memo(function EditionInfoCard({
                       hasLocationDetails && setLocationExpanded(!locationExpanded)
                     }
                   >
-                    <span className="text-muted-foreground">
+                    <span className="shrink-0 text-muted-foreground">
                       {t('info.location')}
                     </span>
                     <span

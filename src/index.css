@@ -237,10 +237,16 @@ html.duo-app {
     --safe-area-top: max(env(safe-area-inset-top, 0px), 82px);
   }
 }
-/* 外屏竖放、外屏横放、展开横放：时间块在侧边。哪边都报 0 时按右边算 */
+/* 外屏竖放、外屏横放、展开横放：时间块在侧边。外屏竖放在右边（真机量过） */
 @media (width: 466px), (width: 678px), (width: 951px) {
   html.duo-app {
     --clock-right: max(env(safe-area-inset-right, 0px), calc(84px - env(safe-area-inset-left, 0px) - env(safe-area-inset-top, 0px)));
+  }
+}
+/* 横放时在哪边要看往哪边转，没有真机量过。哪边都报 0 就两边都让开 */
+@media (width: 678px), (width: 951px) {
+  html.duo-app {
+    --clock-left: max(env(safe-area-inset-left, 0px), calc(84px - env(safe-area-inset-right, 0px) - env(safe-area-inset-top, 0px)));
   }
 }
 
