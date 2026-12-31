@@ -495,12 +495,12 @@ import { Trash2, Pencil, X } from 'lucide-react';
 - **视口会比屏幕短 82px**（一个状态栏的高度），有两种情况，都要靠 `html, body` 写成整块屏高（`--root-height`）：
   - 刚打开：`100vh` 是 951，视口是 869，系统看到根元素更高就补上（真机确认）。
   - 展开着切到别的 app 再回来（发一张截图就会）：视口一直短到合上为止，刷新也没用（WebKit bug 313800）。这时 `100dvh` 是 869 或 587，inset 的上边报成 0，整页可以上下动 82px，停在下面时屏幕上面空出一条，停在上面时标题行被时间块压住（真机截图 IMG_8059 到 8061）。
-- 所以**整页的高度写 `var(--screen-height)`，不要写 `100dvh` / `h-dvh`**（其他设备上它就是 `100dvh`）。被推下去的那一截由 `public/duo-fullscreen.js` 的 `fillScreen` 拉回来；系统不让动时退回短的页面。对话框的 `max-h-[85dvh]` 不用改，只是矮一点。
+- 所以**整页的高度写 `var(--screen-height)`，不要写 `100dvh` / `h-dvh`**（其他设备上它就是 `100dvh`）。被推下去的那一截由 `public/duo-fullscreen.js` 的 `fillScreen` 拉回来；系统不让动时退回短的页面；手指按着、键盘开着、双指放大时不动。对话框的 `max-h-[85dvh]` 不用改，只是矮一点。
 - 视口短的时候，`fixed` 元素的 `top: 0` 在屏幕顶下面 82px，差多少写在 `--fixed-shift`。`modal-pad` 和 Toaster 已经减掉了；新的贴顶 fixed 元素也要减。
 - **不要**给普通 iPhone 开：默认状态栏下 `100vh` 比页面高一截（WebKit bug 316008）。
 - 让开时间块的变量是 `--clock-*` 和 `--safe-area-top`，由 `env(safe-area-inset-*)` 算出来，其他设备上 `--clock-*` 全是 0，不用写断点。
 - **不要在组件里直接写 `env(safe-area-inset-*)`**，用 `--safe-area-*` / `--clock-*`。展开竖放切回来以后上边的 inset 报成 0（应为 82），按钮就被挡住。`src/index.css` 按页面的宽（铺满时只有 466、669、678、951）补上，只写在变量里。**不要按高度判断**：切回来以后高度是短的。
-- 主屏幕 app 铺满整块屏时 `<html>` 另有 `duo-app` 类（`navigator.standalone`，并且不是更新以前添加的旧图标）；`--screen-height` 和上一条的补值认它。不用 `display-mode` 媒体查询：真机上 `fullscreen` 不匹配。
+- 主屏幕 app 铺满整块屏时 `<html>` 另有 `duo-app` 类（`navigator.standalone`，并且不是更新以前添加的旧图标）；`--screen-height` 和上一条的补值认它。旧图标和视口短了的新图标都是 669×869，按上一次见到的宽度分（记在 localStorage 的 `duo-reserved-strip`），没见过就看 `100vh` 是不是 951。不用 `display-mode` 媒体查询：真机上 `fullscreen` 不匹配。
 - 内容铺满整宽，只有页面开头这一段让开：
 
 | 工具类 | 用在哪 |

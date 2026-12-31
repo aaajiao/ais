@@ -20,6 +20,12 @@ export function isCompactionSummary(part: UIMessage['parts'][number]): boolean {
   return part.type === 'text' && part.providerMetadata?.anthropic?.type === 'compaction';
 }
 
+/** 这一天在用户所在时区的日期，'YYYY-MM-DD' */
+function toDateKey(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 /**
  * 按日期分组消息
  * 参考 HistoryTimeline 的 getDateKey 逻辑
@@ -34,8 +40,7 @@ export function groupMessagesByDate(messages: UIMessage[]): MessageGroup[] {
     const metadata = msg.metadata as { createdAt?: number } | undefined;
     const timestamp = metadata?.createdAt
       || Date.now() - (messages.length - index) * 60000;
-    const date = new Date(timestamp);
-    const dateKey = date.toISOString().split('T')[0];
+    const dateKey = toDateKey(new Date(timestamp));
 
     if (!groups.has(dateKey)) {
       groups.set(dateKey, []);
@@ -62,20 +67,13 @@ export function formatDateLabel(
   language: string,
   now: Date = new Date()
 ): string {
-  // 使用本地日期比较，避免时区问题
-  const dateStr = date.toLocaleDateString('zh-CN');
-  const nowStr = now.toLocaleDateString('zh-CN');
+  // 按日历上隔了几天算，不按满 24 小时算。换夏令时那天只有 23 小时，所以取整
+  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((midnight(now) - midnight(date)) / (1000 * 60 * 60 * 24));
 
-  if (dateStr === nowStr) return t('today');
-
-  const yesterday = new Date(now);
-  yesterday.setDate(yesterday.getDate() - 1);
-  if (date.toLocaleDateString('zh-CN') === yesterday.toLocaleDateString('zh-CN')) {
-    return t('yesterday');
-  }
-
-  const diffDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
-  if (diffDays < 7) return t('daysAgo', { count: diffDays });
+  if (days === 0) return t('today');
+  if (days === 1) return t('yesterday');
+  if (days > 1 && days < 7) return t('daysAgo', { count: days });
 
   return date.toLocaleDateString(language === 'zh' ? 'zh-CN' : 'en-US', { month: 'short', day: 'numeric' });
 }
@@ -91,5 +89,5 @@ export function isSameDay(d1: Date, d2: Date): boolean {
  * 获取今天的日期字符串 (YYYY-MM-DD)
  */
 export function getTodayDateKey(): string {
-  return new Date().toISOString().split('T')[0];
+  return toDateKey(new Date());
 }

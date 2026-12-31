@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { TFunction } from 'i18next';
 import en from '@/locales/en/common.json';
 import zh from '@/locales/zh/common.json';
@@ -16,6 +16,7 @@ describe('formatDateLabel', () => {
     ['今天', '2024-06-15T08:00:00', '今天', 'Today'],
     ['昨天', '2024-06-14T20:00:00', '昨天', 'Yesterday'],
     ['2 到 6 天前', '2024-06-12T10:00:00', '3天前', '3 days ago'],
+    ['前天晚上，还不满 48 小时', '2024-06-13T23:00:00', '2天前', '2 days ago'],
     ['7 天以上写日期', '2024-06-01T10:00:00', '6月1日', 'Jun 1'],
     ['去年', '2023-12-20T10:00:00', '12月20日', 'Dec 20'],
   ])('%s：跟着界面语言', (_name, date, chinese, english) => {
@@ -60,10 +61,13 @@ describe('getTodayDateKey', () => {
     expect(dateKey).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
-  it('should match today ISO date', () => {
-    const dateKey = getTodayDateKey();
-    const expected = new Date().toISOString().split('T')[0];
-    expect(dateKey).toBe(expected);
+  it('按用户所在时区算，不按 UTC：凌晨和深夜都还是今天', () => {
+    vi.useFakeTimers();
+    for (const time of ['2024-06-15T00:10:00', '2024-06-15T23:50:00']) {
+      vi.setSystemTime(new Date(time));
+      expect(getTodayDateKey()).toBe('2024-06-15');
+    }
+    vi.useRealTimers();
   });
 });
 

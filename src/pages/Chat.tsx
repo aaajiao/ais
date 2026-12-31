@@ -217,14 +217,14 @@ export default function Chat() {
     setMessages([]);
   }, [setMessages]);
 
-  // 获取对话时间
-  const chatTimestamp = getChatTimestamp();
-  const hasHistory = messages.length > 0 && chatTimestamp;
+  // 获取对话时间。第一个回答写完才存下来，在那之前就是现在
+  const chatTimestamp = getChatTimestamp() ?? new Date();
 
   return (
     <div className="absolute lg:fixed inset-x-0 top-0 bottom-[var(--spacing-nav-bottom)] lg:top-[var(--spacing-chrome-desktop)] lg:bottom-0 flex flex-col bg-background">
-      {/* 顶部栏 - 显示历史信息和清除按钮。iPhone Duo 展开竖放时跟系统的时间块同一行，至少跟它一样高 */}
-      {hasHistory && (
+      {/* 顶部栏 - 显示历史信息和清除按钮。iPhone Duo 展开竖放时跟系统的时间块同一行，至少跟它一样高。
+          发出第一句就要有：下面的消息列表按它在算让开时间块的高度 */}
+      {messages.length > 0 && (
         <div className="max-lg:clock-row lg:px-6 py-2 min-h-[var(--safe-area-top)] border-b border-border flex items-center justify-between text-xs text-muted-foreground">
           <span>
             {t('chatStartedAt')} {chatTimestamp.toLocaleString(i18n.language === 'zh' ? 'zh-CN' : 'en-US', {

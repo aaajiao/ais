@@ -54,16 +54,35 @@
 
     // 页面铺满整块屏时才成立的样式认 duo-app 这个类。不用 display-mode 媒体查询：真机上 fullscreen 不匹配，
     // standalone 没有验证过，navigator.standalone 是 true。
-    // 更新以前添加的图标还是默认设置，系统自己留了一条（宽 382 / 594 / 867），不能加。展开竖放两种都是
-    // 669 宽，分不出来，按上一次在别的姿态下见到的算
+    // 更新以前添加的图标还是默认设置，系统自己留了一条（宽 382 / 594 / 867，或者 669×869），不能加。
+    // 669×869 也可能是视口短了的新图标，按上一次见到的算；从来没见过，就看 100vh 是不是整块屏那么高。
+    // 宽度不能用 innerWidth：双指放大时它会变小，正好经过 594 和 382
+    var strip = null;
+    try { strip = localStorage.getItem(KEY); } catch (e) { /* 读不到就只记在内存里 */ }
     function fills() {
-      try {
-        if (/^(382|594|867)$/.test(innerWidth)) localStorage.setItem(KEY, '1');
-        if (/^(466|678|951)$/.test(innerWidth)) localStorage.removeItem(KEY);
-        return localStorage.getItem(KEY) === null;
-      } catch (e) {
-        return !/^(382|594|867)$/.test(innerWidth);
+      var width = root.clientWidth;
+      var seen = null;
+      if (/^(382|594|867)$/.test(width)) seen = 'yes';
+      if (/^(466|678|951)$/.test(width) || (width === 669 && innerHeight > 900)) seen = 'no';
+      if (seen && seen !== strip) {
+        strip = seen;
+        try { localStorage.setItem(KEY, seen); } catch (e) { /* 同上 */ }
       }
+      return strip ? strip === 'no' : width !== 669 || fullHeight() > 900;
+    }
+    /** 100vh 有多高。视口被改短时 innerHeight 跟着变，它不变 */
+    function fullHeight() {
+      var el = document.createElement('div');
+      el.style.cssText = 'position:absolute;height:100vh;visibility:hidden';
+      root.appendChild(el);
+      var height = el.offsetHeight;
+      el.remove();
+      return height;
+    }
+    function mark() {
+      var filling = fills();
+      root.classList.toggle('duo-app', filling);
+      return filling;
     }
 
     function probe(edge) {
@@ -80,9 +99,9 @@
 
     /** 返回 false：这一次发现页面不在屏幕顶（已经拉过了） */
     function align() {
-      var filling = fills();
-      root.classList.toggle('duo-app', filling);
-      if (!top) return true;
+      var filling = mark();
+      // 双指放大时 scrollBy 挪的是放大后看到的那一块，页面本身不动，会一直挪到底。缩回来再对齐
+      if (window.visualViewport && visualViewport.scale > 1.01) return true;
       // 画廊的公开页是整页滚动的，不能动它的位置
       var own = filling && !root.classList.contains('scrollable-page');
       // 键盘开着时系统自己会挪页面，等它收起来
@@ -127,26 +146,33 @@
       settle();
     }
 
-    align();
+    mark();
     document.addEventListener('DOMContentLoaded', function () {
+      mark();
       top = probe('top');
       bottom = probe('bottom');
       // 刚打开时等系统先把视口补到整块屏，那时本来就不用挪
       later([400, 1000, 1500]);
+      ['resize', 'orientationchange'].forEach(function (type) {
+        window.addEventListener(type, restart);
+      });
+      // 每次打开都有 pageshow，只有从缓存里回来的那种才算切回来
+      window.addEventListener('pageshow', function (e) { if (e.persisted) restart(); });
+      document.addEventListener('visibilitychange', function () {
+        // 手指按着的东西如果中途没了，touchend 到不了这里
+        touching = false;
+        restart();
+      });
+      document.addEventListener('focusout', settle);
+      window.addEventListener('scroll', align, { passive: true });
+      if (window.visualViewport) visualViewport.addEventListener('resize', settle);
+      document.addEventListener('touchstart', function () { touching = true; }, { passive: true });
+      ['touchend', 'touchcancel'].forEach(function (type) {
+        document.addEventListener(type, function (e) {
+          touching = e.touches.length > 0;
+          if (!touching) settle();
+        }, { passive: true });
+      });
     }, { once: true });
-    ['resize', 'orientationchange', 'pageshow'].forEach(function (type) {
-      window.addEventListener(type, restart);
-    });
-    document.addEventListener('visibilitychange', restart);
-    document.addEventListener('focusout', settle);
-    window.addEventListener('scroll', align, { passive: true });
-    if (window.visualViewport) visualViewport.addEventListener('resize', settle);
-    document.addEventListener('touchstart', function () { touching = true; }, { passive: true });
-    ['touchend', 'touchcancel'].forEach(function (type) {
-      document.addEventListener(type, function (e) {
-        touching = e.touches.length > 0;
-        if (!touching) settle();
-      }, { passive: true });
-    });
   }
 })();

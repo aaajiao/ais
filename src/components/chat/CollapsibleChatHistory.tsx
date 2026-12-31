@@ -4,6 +4,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import type { UIMessage } from 'ai';
 import MessageBubble from './MessageBubble';
 import { formatDateLabel, groupMessagesByDate, getTodayDateKey, type MessageGroup } from '@/lib/chatUtils';
+import { cn } from '@/lib/utils';
 import type { ConfirmCardData } from './EditableConfirmCard';
 import { Button } from '@/components/ui/button';
 import { MessageSquare, ChevronDown, ChevronRight } from 'lucide-react';
@@ -159,6 +160,7 @@ export default function CollapsibleChatHistory({
                   <DateGroupHeader
                     group={item.group}
                     isExpanded={expandedDates.has(item.group.date)}
+                    besideClock={virtualItem.index === 0}
                     onToggle={() => toggleDate(item.group.date)}
                   />
                 ) : (
@@ -197,23 +199,29 @@ export default function CollapsibleChatHistory({
 function DateGroupHeader({
   group,
   isExpanded,
+  besideClock,
   onToggle,
 }: {
   group: MessageGroup;
   isExpanded: boolean;
+  /** 第一个标题在 iPhone Duo 全屏时跟系统的时间块同一行 */
+  besideClock: boolean;
   onToggle: () => void;
 }) {
   const { t, i18n } = useTranslation('common');
   return (
     <button
       onClick={onToggle}
-      className="w-full flex items-center justify-between pl-[max(1rem,var(--clock-left))] pr-[max(1rem,var(--clock-right))] py-3 bg-muted/30 hover:bg-muted/50 transition-colors border-b border-border"
+      className={cn(
+        'w-full flex items-center justify-between py-3 bg-muted/30 hover:bg-muted/50 transition-colors border-b border-border',
+        besideClock ? 'pl-[max(1rem,var(--clock-left))] pr-[max(1rem,var(--clock-right))]' : 'px-4'
+      )}
     >
       <div className="flex items-center gap-2">
         <span className="text-muted-foreground">
           {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
         </span>
-        <span className="font-medium text-sm">{formatDateLabel(new Date(group.date), t, i18n.language)}</span>
+        <span className="font-medium text-sm">{formatDateLabel(new Date(`${group.date}T00:00`), t, i18n.language)}</span>
       </div>
       <span className="text-xs text-muted-foreground">
         {t('chatHistory.messageCount', { count: group.messages.length })}
