@@ -1,5 +1,6 @@
 import { TimelineScrubSurface } from './TimelineScrubSurface';
 import { estimateTextWidth } from './svgText';
+import { visibleYearLabels } from './strataUtils';
 import { useTimelineScrubber } from './useTimelineScrubber';
 
 /**
@@ -99,9 +100,10 @@ export default function StrataTimelineRibbon(props: StrataTimelineRibbonProps) {
   );
   const tickHalfW = estimateTextWidth('00', fontSize) / 2;
 
-  /** 标首尾和每 5 年；跟当前年份 label 挤在一起的不标 */
+  const yearLabels = visibleYearLabels(years, tickW, fontSize);
+  /** 跟当前年份 label 挤在一起的不标 */
   const showLabelAt = (year: number, idx: number) =>
-    (idx === 0 || idx === len - 1 || year % 5 === 0) &&
+    yearLabels.has(year) &&
     Math.abs(idxToX(idx) - captionX) > captionHalfW + tickHalfW + 3;
 
   return (

@@ -6,7 +6,7 @@ type AuthListener = (event: string, session: Session | null) => void;
 const auth = vi.hoisted(() => ({
   listener: null as unknown,
   getSession: vi.fn(),
-  signOut: vi.fn(async () => ({ error: null })),
+  signOut: vi.fn(),
   refreshSession: vi.fn(async () => ({ data: {}, error: null })),
   stored: null as unknown,
 }));
@@ -26,6 +26,7 @@ vi.mock('@/lib/supabase', () => ({
   readStoredSession: () => auth.stored,
 }));
 
+import { queryClient } from '@/lib/queryClient';
 import { useAuth } from './useAuth';
 
 const makeSession = (id: string) =>
@@ -47,6 +48,8 @@ describe('useAuth：断网时的登录状态', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     auth.stored = makeSession('u1');
     auth.getSession.mockReset();
+    auth.signOut.mockReset().mockResolvedValue({ error: null });
+    queryClient.clear();
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -80,13 +83,18 @@ describe('useAuth：断网时的登录状态', () => {
     expect(result.current).toMatchObject({ loading: false, isAuthenticated: true });
   });
 
-  it('网络恢复：换成刷新后的会话', async () => {
+  it('网络恢复：换成刷新后的会话，并把没拿到的数据重取一次', async () => {
     setOnline(false);
     auth.getSession.mockReturnValue(new Promise(() => {}));
     const { result } = renderHook(() => useAuth());
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     const fresh = { ...makeSession('u1'), access_token: 'new' };
     await emit('TOKEN_REFRESHED', fresh);
     expect(result.current.session?.access_token).toBe('new');
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    // 之后每小时一次的正常刷新不用重取
+    await emit('TOKEN_REFRESHED', fresh);
+    expect(invalidate).toHaveBeenCalledTimes(1);
   });
 
   it('真的没登录 / refresh token 失效 / 主动登出：照样回到登录页', async () => {
@@ -114,6 +122,46 @@ describe('useAuth：断网时的登录状态', () => {
     expect(out.result.current.isAuthenticated).toBe(true);
     await emit('SIGNED_OUT', null);
     expect(out.result.current.isAuthenticated).toBe(false);
+  });
+
+  it('登出或换成另一个人：缓存的数据整个清掉', async () => {
+    setOnline(true);
+    auth.getSession.mockReturnValue(new Promise(() => {}));
+    renderHook(() => useAuth());
+    queryClient.setQueryData(['artworks'], ['u1 的作品']);
+    await emit('TOKEN_REFRESHED', makeSession('u1'));
+    expect(queryClient.getQueryData(['artworks'])).toBeDefined();
+    await emit('SIGNED_IN', makeSession('u2'));
+    expect(queryClient.getQueryData(['artworks'])).toBeUndefined();
+    queryClient.setQueryData(['artworks'], ['u2 的作品']);
+    await emit('SIGNED_OUT', null);
+    expect(queryClient.getQueryData(['artworks'])).toBeUndefined();
+  });
+
+  it('断网时也能登出：服务器没收到，至少这台设备登出', async () => {
+    setOnline(false);
+    auth.getSession.mockReturnValue(new Promise(() => {}));
+    auth.signOut.mockImplementation(async (options?: { scope?: string }) => {
+      if (options?.scope !== 'local') return { error: offlineError() };
+      auth.stored = null;
+      return { error: null };
+    });
+    const { result } = renderHook(() => useAuth());
+    expect(result.current.isAuthenticated).toBe(true);
+    await act(() => result.current.signOut());
+    expect(result.current).toMatchObject({ isAuthenticated: false, loading: false, error: null });
+  });
+
+  it('刷新 token 时才发现不在白名单里：登出', async () => {
+    setOnline(false);
+    auth.stored = null;
+    auth.getSession.mockReturnValue(new Promise(() => {}));
+    const { result } = renderHook(() => useAuth());
+    const stranger = makeSession('u9');
+    stranger.user.email = 'stranger@example.com';
+    await emit('TOKEN_REFRESHED', stranger);
+    expect(auth.signOut).toHaveBeenCalled();
+    expect(result.current.isAuthenticated).toBe(false);
   });
 
   it('本机存着的邮箱不在白名单里：离线也不放行', () => {

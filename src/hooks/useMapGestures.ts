@@ -45,6 +45,8 @@ const ANIMATION_MS = 220;
 /** 惯性衰减时间常数，接近 iOS 原生滚动的手感 */
 const INERTIA_TAU_MS = 325;
 const INERTIA_MIN_SPEED = 0.03;
+/** 捏合时两根手指很少同时离开。先抬起一根后这么久之内，剩下那根的移动不算甩 */
+const PINCH_RELEASE_MS = 150;
 const KEY_PAN_RATIO = 0.15;
 
 // ─── 纯函数：镜头运算 ──────────────────────────────────────────────────────
@@ -196,11 +198,21 @@ export function useMapGestures({
     latest.current.maxZoom = maxZoom;
     latest.current.onCameraChange = onCameraChange;
   }, [viewport, maxZoom, onCameraChange]);
+  // iPad 竖放放大到 6× 再转横，上限变成 4×。读的时候再夹，不改存着的值：显示和手势
+  // 用的是同一个镜头，不会等下一次拖动才跳；转回竖放还是 6×
+  const shownCamera = useMemo(() => clampCamera(camera, maxZoom), [camera, maxZoom]);
+  const readCamera = useCallback(
+    () => clampCamera(latest.current.camera, latest.current.maxZoom),
+    []
+  );
 
   const frame = useRef<number | null>(null);
+  /** 正在播放的缩放动画要停在几倍 */
+  const zoomTarget = useRef<number | null>(null);
   const stopMotion = useCallback(() => {
     if (frame.current !== null) cancelAnimationFrame(frame.current);
     frame.current = null;
+    zoomTarget.current = null;
   }, []);
   useEffect(() => stopMotion, [stopMotion]);
 
@@ -214,7 +226,7 @@ export function useMapGestures({
   const animateZoom = useCallback(
     (zoom: number, px: number, py: number) => {
       stopMotion();
-      const from = latest.current.camera;
+      const from = readCamera();
       const target = clamp(zoom, 1, latest.current.maxZoom);
       const at = (z: number) =>
         zoomCameraAt(from, z, px, py, latest.current.viewport, latest.current.maxZoom);
@@ -223,6 +235,7 @@ export function useMapGestures({
         return;
       }
       let start: number | null = null;
+      zoomTarget.current = target;
       const tick = (now: number) => {
         start ??= now;
         const t = Math.min(1, (now - start) / ANIMATION_MS);
@@ -230,21 +243,24 @@ export function useMapGestures({
         // 倍数按比例插值，放大和缩小看起来一样快
         setCamera(at(t === 1 ? target : from.zoom * (target / from.zoom) ** eased));
         frame.current = t < 1 ? requestAnimationFrame(tick) : null;
+        if (t === 1) zoomTarget.current = null;
       };
       frame.current = requestAnimationFrame(tick);
     },
-    [setCamera, stopMotion]
+    [setCamera, stopMotion, readCamera]
   );
 
   const zoomBy = useCallback(
     (factor: number, anchor?: { x: number; y: number }) => {
-      const { camera: current, viewport: vp } = latest.current;
-      let next = current.zoom * factor;
+      const { viewport: vp } = latest.current;
+      const current = readCamera();
+      // 连按时从上一下的终点接着算，按得快慢结果一样
+      let next = (zoomTarget.current ?? current.zoom) * factor;
       // 贴近全图时直接回到全图，不停在 103% 这种位置
       if (factor < 1 && next < 1.1) next = 1;
       animateZoom(next, anchor?.x ?? vp.width / 2, anchor?.y ?? vp.height / 2);
     },
-    [animateZoom]
+    [animateZoom, readCamera]
   );
   const zoomIn = useCallback(
     (anchor?: { x: number; y: number }) => zoomBy(step, anchor),
@@ -266,23 +282,23 @@ export function useMapGestures({
       const rect = surface.getBoundingClientRect();
       return { x: clientX - rect.left, y: clientY - rect.top };
     };
-    const zoomed = () => latest.current.camera.zoom > 1 + ZOOM_EPSILON;
+    const zoomed = () => readCamera().zoom > 1 + ZOOM_EPSILON;
     const panBy = (dx: number, dy: number) =>
       setCamera(
         panCamera(
-          latest.current.camera, dx, dy,
+          readCamera(), dx, dy,
           latest.current.viewport, latest.current.maxZoom
         )
       );
 
     // 拖动结束后浏览器仍可能补发一个 click，会误开节点 —— 吃掉它
-    let swallowClickUntil = 0;
+    let swallowClickUntil = -Infinity;
     const swallowNextClick = () => {
       swallowClickUntil = performance.now() + 350;
     };
     const onClickCapture = (e: MouseEvent) => {
       if (performance.now() > swallowClickUntil) return;
-      swallowClickUntil = 0;
+      swallowClickUntil = -Infinity;
       e.stopPropagation();
       e.preventDefault();
     };
@@ -300,10 +316,13 @@ export function useMapGestures({
     let lastY = 0;
     let startedAt = 0;
     let moved = false;
+    let gliding = false;
+    let caughtGlide = false;
+    let pinchReleasedAt = -Infinity;
     let scroller: HTMLElement | null = null;
     let samples: { t: number; x: number; y: number }[] = [];
     let lastTap: { t: number; x: number; y: number } | null = null;
-    let pinch = { distance: 1, midX: 0, midY: 0, camera: latest.current.camera };
+    let pinch = { distance: 1, midX: 0, midY: 0, camera: readCamera() };
 
     const trackTouch = (touch: Touch) => {
       startX = lastX = touch.clientX;
@@ -321,6 +340,8 @@ export function useMapGestures({
     };
 
     const onTouchStart = (e: TouchEvent) => {
+      caughtGlide = gliding && frame.current !== null;
+      gliding = false;
       stopMotion();
       if (e.touches.length === 2) {
         // 不拦的话 Safari 会把两指当成整页缩放
@@ -328,7 +349,7 @@ export function useMapGestures({
         mode = 'pinch';
         moved = true;
         lastTap = null;
-        pinch = { ...readPinch(e.touches), camera: latest.current.camera };
+        pinch = { ...readPinch(e.touches), camera: readCamera() };
         return;
       }
       if (e.touches.length > 2) {
@@ -357,6 +378,13 @@ export function useMapGestures({
       }
       if (e.touches.length !== 1 || mode === 'idle') return;
       const touch = e.touches[0];
+      if (mode === 'pinch') {
+        // 抬起一根手指的 touchend 没收到：从这里重新开始，不拿旧坐标算位移
+        trackTouch(touch);
+        pinchReleasedAt = performance.now();
+        mode = 'watch';
+        return;
+      }
 
       if (mode === 'watch') {
         const dx = touch.clientX - startX;
@@ -368,7 +396,7 @@ export function useMapGestures({
           mode = 'idle';
           return;
         }
-        const current = latest.current.camera;
+        const current = readCamera();
         const after = panCamera(
           current, 0, dy, latest.current.viewport, latest.current.maxZoom
         );
@@ -391,6 +419,7 @@ export function useMapGestures({
     };
 
     const startInertia = () => {
+      if (performance.now() - pinchReleasedAt < PINCH_RELEASE_MS) return;
       const recent = samples.filter((s) => performance.now() - s.t < 80);
       if (recent.length < 2 || prefersReducedMotion()) return;
       const first = recent[0];
@@ -411,15 +440,17 @@ export function useMapGestures({
         frame.current =
           Math.hypot(vx, vy) > INERTIA_MIN_SPEED ? requestAnimationFrame(tick) : null;
       };
+      gliding = true;
       frame.current = requestAnimationFrame(tick);
     };
 
     const onTouchEnd = (e: TouchEvent) => {
       lastTouchAt = performance.now();
       if (e.touches.length === 1 && mode === 'pinch') {
-        // 捏合后抬起一根手指：剩下那根继续拖
+        // 捏合后抬起一根手指：剩下那根走远一点才算继续拖
         trackTouch(e.touches[0]);
-        mode = zoomed() ? 'pan' : 'idle';
+        pinchReleasedAt = performance.now();
+        mode = zoomed() ? 'watch' : 'idle';
         return;
       }
       if (e.touches.length > 0) return;
@@ -434,6 +465,12 @@ export function useMapGestures({
       }
 
       mode = 'idle';
+      if (caughtGlide) {
+        // 这一下是按住正在滑的图，不是选中，也不算双击的第一下
+        swallowNextClick();
+        lastTap = null;
+        return;
+      }
       const now = performance.now();
       const isTap = now - startedAt < DOUBLE_TAP_MS;
       if (
@@ -462,6 +499,11 @@ export function useMapGestures({
 
     const onMouseMove = (e: MouseEvent) => {
       if (!drag) return;
+      // 松开时没收到 mouseup（比如弹出了菜单）：不要让图一直跟着鼠标
+      if ((e.buttons & 1) === 0) {
+        endDrag();
+        return;
+      }
       const dx = e.clientX - drag.x;
       const dy = e.clientY - drag.y;
       if (!drag.active) {
@@ -483,7 +525,8 @@ export function useMapGestures({
       drag = null;
     };
     const onMouseDown = (e: MouseEvent) => {
-      if (e.button !== 0 || !zoomed() || fromTouch()) return;
+      // Mac 上 Ctrl + 单击是右键菜单
+      if (e.button !== 0 || e.ctrlKey || !zoomed() || fromTouch()) return;
       stopMotion();
       drag = { x: e.clientX, y: e.clientY, active: false };
       // 挂在 window 上：拖出图框也不断
@@ -494,7 +537,7 @@ export function useMapGestures({
       if (fromTouch()) return;
       const at = local(e.clientX, e.clientY);
       const factor = e.shiftKey || e.altKey ? 0.5 : 2;
-      const next = latest.current.camera.zoom * factor;
+      const next = readCamera().zoom * factor;
       animateZoom(next < 1.1 ? 1 : next, at.x, at.y);
     };
 
@@ -503,7 +546,7 @@ export function useMapGestures({
       const at = local(clientX, clientY);
       setCamera(
         zoomCameraAt(
-          latest.current.camera, zoom, at.x, at.y,
+          readCamera(), zoom, at.x, at.y,
           latest.current.viewport, latest.current.maxZoom
         )
       );
@@ -514,7 +557,7 @@ export function useMapGestures({
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       zoomNow(
-        latest.current.camera.zoom * wheelZoomFactor(e.deltaY, e.deltaMode),
+        readCamera().zoom * wheelZoomFactor(e.deltaY, e.deltaMode),
         e.clientX, e.clientY
       );
     };
@@ -523,7 +566,7 @@ export function useMapGestures({
     let gestureStartZoom = 1;
     const onGestureStart = (e: Event) => {
       e.preventDefault();
-      gestureStartZoom = latest.current.camera.zoom;
+      gestureStartZoom = readCamera().zoom;
     };
     const onGestureChange = (e: Event) => {
       e.preventDefault();
@@ -556,7 +599,7 @@ export function useMapGestures({
       surface.removeEventListener('gesturestart', onGestureStart);
       surface.removeEventListener('gesturechange', onGestureChange);
     };
-  }, [surface, setCamera, stopMotion, animateZoom]);
+  }, [surface, setCamera, stopMotion, animateZoom, readCamera]);
 
   const onKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -571,7 +614,8 @@ export function useMapGestures({
           ArrowUp: [0, 1],
           ArrowDown: [0, -1],
         }[e.key];
-        const { camera: current, viewport: vp, maxZoom: max } = latest.current;
+        const { viewport: vp, maxZoom: max } = latest.current;
+        const current = readCamera();
         if (!dir || current.zoom <= 1 + ZOOM_EPSILON) return;
         stopMotion();
         setCamera(
@@ -585,22 +629,22 @@ export function useMapGestures({
       }
       e.preventDefault();
     },
-    [zoomIn, zoomOut, reset, setCamera, stopMotion]
+    [zoomIn, zoomOut, reset, setCamera, stopMotion, readCamera]
   );
 
   return useMemo(
     () => ({
       surfaceRef: setSurface,
-      camera,
-      isZoomed: camera.zoom > 1 + ZOOM_EPSILON,
+      camera: shownCamera,
+      isZoomed: shownCamera.zoom > 1 + ZOOM_EPSILON,
       isPanning,
-      canZoomIn: camera.zoom < maxZoom - ZOOM_EPSILON,
-      canZoomOut: camera.zoom > 1 + ZOOM_EPSILON,
+      canZoomIn: shownCamera.zoom < maxZoom - ZOOM_EPSILON,
+      canZoomOut: shownCamera.zoom > 1 + ZOOM_EPSILON,
       zoomIn,
       zoomOut,
       reset,
       onKeyDown,
     }),
-    [camera, isPanning, maxZoom, zoomIn, zoomOut, reset, onKeyDown]
+    [shownCamera, isPanning, maxZoom, zoomIn, zoomOut, reset, onKeyDown]
   );
 }

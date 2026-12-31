@@ -1,6 +1,7 @@
 import { TimelineScrubSurface } from './TimelineScrubSurface';
 import { useTimelineScrubber } from './useTimelineScrubber';
-import { buildActivityHistogram } from './marketsUtils';
+import { buildActivityHistogram, RIBBON_OVERHANG } from './marketsUtils';
+import { estimateTextWidth } from './svgText';
 
 /**
  * MarketsTimelineRibbon — Markets 视图顶部的"活动密度直方图 + 时间播头"。
@@ -167,10 +168,18 @@ export default function MarketsTimelineRibbon(props: MarketsTimelineRibbonProps)
 
   /** 稀疏 tick label：每隔 step 标一个 + 首尾 + current bin */
   const labelStep = Math.max(1, Math.floor(bins.length / (TARGET_TICK_LABELS - 1)));
-  const labelIdxSet = new Set<number>();
-  labelIdxSet.add(0);
-  labelIdxSet.add(bins.length - 1);
-  for (let i = labelStep; i < bins.length - 1; i += labelStep) labelIdxSet.add(i);
+  const candidates = [0, bins.length - 1];
+  for (let i = labelStep; i < bins.length - 1; i += labelStep) candidates.push(i);
+  // 首尾优先，中间的放得下才写；靠边的往里收，不出画布
+  const tickLabels = new Map<number, number>();
+  const taken: { from: number; to: number }[] = [];
+  for (const i of candidates) {
+    const half = estimateTextWidth(bins[i].label, fontSize) / 2;
+    const x = Math.max(half, Math.min(axisWidth - half, i * binW + binW / 2));
+    if (taken.some((t) => x - half < t.to + 3 && x + half > t.from - 3)) continue;
+    taken.push({ from: x - half, to: x + half });
+    tickLabels.set(i, x);
+  }
 
   return (
     <g
@@ -232,9 +241,9 @@ export default function MarketsTimelineRibbon(props: MarketsTimelineRibbonProps)
               opacity={0.3}
               className="text-foreground"
             />
-            {labelIdxSet.has(i) && (
+            {tickLabels.has(i) && (
               <text
-                x={x}
+                x={tickLabels.get(i)}
                 y={labelY}
                 textAnchor="middle"
                 fontSize={fontSize}
@@ -272,13 +281,14 @@ export default function MarketsTimelineRibbon(props: MarketsTimelineRibbonProps)
         {formatYearMonth(currentDate)}
       </text>
 
-      {/* 只覆盖 axisWidth 范围，不伸到播放按钮上 */}
+      {/* 两端各多出半个标记的宽度，不伸到播放按钮上 */}
       <TimelineScrubSurface
         testId="markets-ribbon-click-overlay"
         values={dates}
         currentIdx={currentIdx}
         width={axisWidth}
         height={ribbonH}
+        overhang={RIBBON_OVERHANG}
         pick={pickDate}
         onChange={onDateChange}
         onCommit={onDateCommit}

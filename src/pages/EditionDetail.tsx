@@ -192,7 +192,9 @@ export default function EditionDetail() {
   }
 
   // 错误状态
-  if (editionError || !edition) {
+  // 手上有缓存、只是没刷新成功，照常显示；PGRST116 = 这个版本已经不在了
+  const isGone = (editionError as { code?: string } | null)?.code === 'PGRST116';
+  if (!edition || isGone) {
     return (
       <div className="p-6">
         <a

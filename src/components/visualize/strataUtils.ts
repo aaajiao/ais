@@ -3,6 +3,8 @@ import type {
   VizEdition,
 } from '@/hooks/queries/useVisualizationData';
 import type { EditionStatus } from '@/lib/database.types';
+import { estimateTextWidth } from './svgText';
+import { playButtonRoom } from './timelineLayout';
 
 // ─── Ownership state encoding (M2) ──────────────────────────────────────────
 // 把 9 个 EditionStatus 聚合成 3 桶 + 1 个独立"degenerate"叠加层。
@@ -225,7 +227,7 @@ export function filterArtworksByYearCutoff(
 // ─── LaneStats（M2 Y 轴 pin 交互） ──────────────────────────────────────────
 // 为单条 swimlane 聚合：作品数 / edition 数 / ownership 4 项 / year span。
 //
-// ownership 计数遵循 `OwnershipBlock` 的渲染语义 —— `bucket` 与 `degenerate` 是
+// ownership 计数遵循 `StrataBlock` 的渲染语义 —— `bucket` 与 `degenerate` 是
 // 正交两轴：bucket 始终 +1（held/external/departed 之一），isDegenerate=true
 // 时**额外** degenerate +1。这跟图例 5 种 glyph 保持一致（4 桶 + degenerate
 // overlay），不是 XOR 关系。
@@ -338,7 +340,7 @@ const NARROW_W = 600;
 const LANE_GAP = 4;
 
 export interface StrataLayoutInput {
-  /** 手机：容器宽度（px）；电脑忽略 */
+  /** 容器宽度（px）。手机：就是画布宽；电脑：只用来换算播放按钮占多宽 */
   width: number;
   isCompact: boolean;
   yearCount: number;
@@ -363,6 +365,30 @@ export interface StrataLayout {
   lanesH: number;
 }
 
+/**
+ * 哪些年份写字：首尾和每 5 年。列太窄时改成每 10 / 20 / 50 年，跟首尾挤在一起的不写。
+ */
+export function visibleYearLabels(
+  years: readonly number[],
+  colW: number,
+  fontSize: number
+): Set<number> {
+  const visible = new Set<number>();
+  if (years.length === 0) return visible;
+  const first = years[0];
+  const last = years[years.length - 1];
+  const spacing = (estimateTextWidth('00', fontSize) + 2) / colW;
+  const step = [5, 10, 20, 50].find((s) => s >= spacing) ?? 100;
+  for (const year of years) {
+    if (year % step === 0 && year - first >= spacing && last - year >= spacing) {
+      visible.add(year);
+    }
+  }
+  if (last - first >= spacing) visible.add(first);
+  visible.add(last);
+  return visible;
+}
+
 export function layoutStrata({
   width,
   isCompact,
@@ -373,22 +399,24 @@ export function layoutStrata({
   const columns = Math.max(1, yearCount + (hasUnknownYear ? 1 : 0));
   const isNarrow = isCompact && width < NARROW_W;
   const axisX = isNarrow ? 8 : isCompact ? 156 : 164;
-  // 电脑右侧留出播放按钮的位置
-  const rightPad = isCompact ? 8 : 28;
   const canvasW = isCompact
     ? width
-    : Math.max(DESKTOP_CANVAS_W, axisX + columns * 20 + rightPad);
-  const colW = Math.max(
-    isCompact ? 8 : 14,
-    Math.floor(((canvasW - axisX - rightPad) / columns) * 10) / 10
-  );
+    : Math.max(DESKTOP_CANVAS_W, axisX + columns * 20 + 28);
+  // 电脑右侧留出播放按钮的位置。按钮是固定像素，画布会缩放，所以要换算
+  const rightPad = isCompact ? 8 : Math.max(28, playButtonRoom(canvasW, width));
+  const fit = Math.floor(((canvasW - axisX - rightPad) / columns) * 10) / 10;
+  // 手机上画布不会变宽，也不能横向滚动：年份再多也要全部放进来，宁可方块变小
+  const colW = isCompact ? fit : Math.max(14, fit);
 
   // 一格里并排放几列方块。窄屏每列年份只有十几像素，至少并排两个，否则带会堆得很高
-  const gap = isNarrow ? 1 : 2;
-  const perCol = Math.max(isNarrow ? 2 : 1, Math.floor(colW / 10));
-  const block = isCompact
-    ? Math.max(4, Math.min(10, Math.floor(colW / perCol) - gap))
-    : 8;
+  const isTight = isCompact && colW < 10;
+  const gap = isNarrow || isTight ? 1 : 2;
+  const perCol = isTight ? 1 : Math.max(isNarrow ? 2 : 1, Math.floor(colW / 10));
+  const block = isTight
+    ? Math.max(2, Math.floor(colW) - gap)
+    : isCompact
+      ? Math.max(4, Math.min(10, Math.floor(colW / perCol) - gap))
+      : 8;
   const cell = block + gap;
 
   const maxCount = Math.max(1, ...lanes.map((l) => l.count));

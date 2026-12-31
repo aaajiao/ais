@@ -5,6 +5,7 @@ import {
   buildSwimlanes,
   swimlaneHeight,
   stackPositionFor,
+  visibleYearLabels,
   filterArtworksByYearCutoff,
   getArtworkOwnershipState,
   layoutStrata,
@@ -626,7 +627,7 @@ describe('buildLaneStats', () => {
 
   it('ownershipMap 缺 entry → 兜底为 held', () => {
     // 防御：未来如果 ownership 计算路径漏算某件作品，不崩、归 held（跟
-    // OwnershipBlock 渲染兜底一致）
+    // StrataBlock 渲染兜底一致）
     const swimlanes = buildSwimlanes([
       makeArtwork({ id: 'a1', type: 'V', year: '2020' }),
     ]).swimlanes;
@@ -661,6 +662,27 @@ describe('layoutStrata', () => {
     }
   });
 
+  it('手机：六十年也全部放得进来，方块不互相压', () => {
+    for (const width of [320, 350, 637, 835]) {
+      for (const yearCount of [30, 45, 60]) {
+        const l = layoutStrata({ width, isCompact: true, yearCount, hasUnknownYear: true, lanes });
+        expect(l.canvasW).toBe(width);
+        expect(l.axisX + l.colW * (yearCount + 1) + l.rightPad).toBeLessThanOrEqual(width + 0.01);
+        expect(l.block).toBeGreaterThanOrEqual(2);
+        const stack = stackPositionFor(14, l.block, l.gap, l.lanes[0].bandH);
+        const cols = Math.max(...stack.map((p) => p.col)) + 1;
+        expect(cols * (l.block + l.gap) - l.gap).toBeLessThanOrEqual(l.colW);
+      }
+    }
+  });
+
+  it('电脑：时间轴在播放按钮左边结束，图缩得多小都一样', () => {
+    for (const width of [560, 700, 960, 1200, 1600]) {
+      const l = layout(width, false);
+      expect((l.rightPad * width) / l.canvasW).toBeGreaterThanOrEqual(40 - 0.01);
+    }
+  });
+
   it('窄屏把类型名放到带的上方，宽屏放左侧', () => {
     expect(layout(350)).toMatchObject({ axisX: 8, nameRowH: 18 });
     expect(layout(835).axisX).toBeGreaterThan(100);
@@ -683,5 +705,29 @@ describe('layoutStrata', () => {
     });
     expect(l.colW).toBeGreaterThanOrEqual(14);
     expect(l.canvasW).toBeGreaterThan(800);
+  });
+});
+
+describe('visibleYearLabels', () => {
+  const range = (from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  const shown = (from: number, to: number, colW: number, fontSize = 11) =>
+    [...visibleYearLabels(range(from, to), colW, fontSize)].sort();
+
+  it('首尾和每 5 年', () => {
+    expect(shown(2008, 2024, 38)).toEqual([2008, 2010, 2015, 2020, 2024]);
+  });
+
+  it('列很窄时放宽间隔，挨着首尾的让位', () => {
+    const years = shown(1965, 2024, 5);
+    expect(years[0]).toBe(1965);
+    expect(years.at(-1)).toBe(2024);
+    // 两位数字 11px 大约 14px 宽，5px 一列至少要隔 3 年
+    years.slice(1).forEach((y, i) => expect(y - years[i]).toBeGreaterThanOrEqual(3));
+  });
+
+  it('只有一年 / 没有年份', () => {
+    expect(shown(2024, 2024, 20)).toEqual([2024]);
+    expect(visibleYearLabels([], 20, 11).size).toBe(0);
   });
 });

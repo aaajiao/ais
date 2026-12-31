@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { isAuthRetryableFetchError, type User, type Session } from '@supabase/supabase-js';
 import { supabase, readStoredSession } from '@/lib/supabase';
+import { queryClient } from '@/lib/queryClient';
 import i18n from '@/locales';
 
 // 认证错误文案走 i18n（在 login 命名空间）。这里用 i18n.t 而非 useTranslation —
@@ -51,9 +52,11 @@ export function useAuth() {
     // 的数据能打开；写操作和新请求照样会失败。真正的登出（SIGNED_OUT）和 refresh token
     // 失效会删掉存储的会话，不会走到这里。网络恢复后 SDK 自动刷新并触发
     // TOKEN_REFRESHED，状态随之更新成新 session。
+    let adopted = false;
     const adoptStoredIdentity = (): boolean => {
       const stored = readStoredSession();
       if (!stored?.user || !isEmailAllowed(stored.user.email || '')) return false;
+      adopted = true;
       setState((prev) =>
         prev.user
           ? prev
@@ -61,6 +64,9 @@ export function useAuth() {
       );
       return true;
     };
+
+    // 缓存的查询 key 不带用户 id，换人或登出时必须整个清掉，否则下一个人会看到上一个人的数据
+    let cacheOwner = readStoredSession()?.user.id ?? null;
 
     // 先设置监听器，再获取会话
     // 这样可以确保不会错过任何状态变化
@@ -70,18 +76,16 @@ export function useAuth() {
         // 分不清就交给下面的 getSession 判断，不在这里把用户清掉。
         if (event === 'INITIAL_SESSION' && !session) return;
 
-        if (event === 'SIGNED_IN' && session?.user) {
-          // 登录时验证邮箱白名单
-          if (!isEmailAllowed(session.user.email || '')) {
-            await supabase.auth.signOut();
-            setState({
-              user: null,
-              session: null,
-              loading: false,
-              error: authError('unauthorized'),
-            });
-            return;
-          }
+        // 白名单不只在登录时查：断网打开、之后刷新 token 进来的也要查
+        if (session?.user && !isEmailAllowed(session.user.email || '')) {
+          await supabase.auth.signOut();
+          setState({
+            user: null,
+            session: null,
+            loading: false,
+            error: authError('unauthorized'),
+          });
+          return;
         }
 
         // 清除 URL 中的 hash（如果有的话）
@@ -96,6 +100,17 @@ export function useAuth() {
           loading: false,
           error: event === 'SIGNED_OUT' ? null : prev.error,
         }));
+
+        if (event === 'SIGNED_OUT' || (session && cacheOwner && cacheOwner !== session.user.id)) {
+          queryClient.clear();
+        }
+        cacheOwner = session?.user.id ?? null;
+        // 刚恢复网络时 SDK 有 60 秒不再尝试刷新 token，这期间的请求没有身份、会被拒绝。
+        // 真正的会话到手后全部重取一次，免得页面停在"没有权限"
+        if (session && adopted) {
+          adopted = false;
+          void queryClient.invalidateQueries();
+        }
       }
     );
 
@@ -232,8 +247,11 @@ export function useAuth() {
     try {
       const { error } = await supabase.auth.signOut();
 
+      // 断网时服务器收不到登出请求，SDK 会把会话留在本机。至少要让这台设备登出，
+      // 否则点了没反应，下次断网打开又直接进来
       if (error) {
-        throw error;
+        await supabase.auth.signOut({ scope: 'local' });
+        if (readStoredSession()) throw error;
       }
 
       setState({

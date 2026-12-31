@@ -18,6 +18,7 @@ import {
   getArtworkOwnershipState,
   parseYearAnchor,
   buildLaneStats,
+  visibleYearLabels,
   type ArtworkOwnershipState,
   type LaneStats,
 } from './strataUtils';
@@ -95,7 +96,7 @@ export default function StrataView({
   const navigate = useNavigate();
   const isCompact = useIsCompact();
   const [measureRef, measured] = useElementSize<HTMLDivElement>();
-  const { onPointerDownCapture, isTouchTap, tapPoint } = useTouchTap();
+  const { pointerProps, isTouch, isTouchTap, tapPoint } = useTouchTap(isCompact);
 
   const [hoveredArtwork, setHoveredArtwork] = useState<VizArtwork | null>(null);
   const [hoveredYear, setHoveredYear] = useState<number | null>(null);
@@ -161,7 +162,7 @@ export default function StrataView({
   const layout = useMemo(
     () =>
       layoutStrata({
-        width: measured.width || 360,
+        width: measured.width || (isCompact ? 360 : 1200),
         isCompact,
         yearCount: yearRange.length,
         hasUnknownYear,
@@ -251,6 +252,10 @@ export default function StrataView({
     const x = tap.x * scale;
     const y = tap.y * scale;
     if (y < laneAreaTop - historyGap / 2) return; // 时间轴和录入直方图
+    // 混用鼠标时，之前指着的那一件会盖住刚点中的内容
+    setHoveredArtwork(null);
+    setHoveredYear(null);
+    setHoveredLane(null);
     setDockSide(x < canvasW / 2 ? 'right' : 'left');
 
     const laneIdx = layout.lanes.findIndex(
@@ -331,6 +336,7 @@ export default function StrataView({
               title: titleOf(a) || t('strata.aria.untitled'),
             })}
             onHover={(hovered) => {
+              if (hovered && isTouch()) return;
               setHoveredArtwork(hovered);
               setHoveredYear(hovered ? cell.year : null);
             }}
@@ -342,6 +348,8 @@ export default function StrataView({
     );
   };
 
+  const yearLabels = visibleYearLabels(yearRange, colW, fontSize);
+
   const playButton = showRibbon && (
     <TimelinePlayButton
       playing={timeline.playing}
@@ -352,6 +360,8 @@ export default function StrataView({
 
   const chart = (
     <div key="chart" className="relative border border-border">
+      {/* 播放按钮和时间轴都排在前面：键盘用户不用先走完所有方块 */}
+      {!isCompact && playButton}
       <div ref={measureRef}>
         <svg
           viewBox={`0 0 ${canvasW} ${totalH}`}
@@ -361,7 +371,7 @@ export default function StrataView({
           preserveAspectRatio="xMinYMin meet"
           role="img"
           aria-label={t('strata.heading')}
-          onPointerDownCapture={onPointerDownCapture}
+          {...pointerProps}
           onClick={handleSurfaceClick}
         >
           {/* external 状态的点阵。currentColor 让 dark mode 自动适配 */}
@@ -375,6 +385,27 @@ export default function StrataView({
               <circle cx="1" cy="1" r="0.7" fill="currentColor" />
             </pattern>
           </defs>
+
+          {/* ─── 时间播头 ────────────────────────────────────────────── */}
+          {showRibbon && timeline.cutoff !== null && (
+            <StrataTimelineRibbon
+              years={yearRange}
+              currentYear={timeline.cutoff}
+              onYearChange={timeline.preview}
+              onYearCommit={timeline.commit}
+              onYearCancel={timeline.cancel}
+              onPlayStep={timeline.advance}
+              playing={timeline.playing}
+              onPlayComplete={timeline.completePlay}
+              xOffset={axisX}
+              // 跟下方年份列严格对齐，虚线才能正中落在 cutoff 那一列
+              axisWidth={yearRange.length * colW}
+              yTop={topPad}
+              ribbonH={ribbonH}
+              dropLineH={RIBBON_GAP + HISTORY_H + historyGap + lanesH + YEAR_LABEL_H}
+              fontSize={fontSize}
+            />
+          )}
 
           {/* ─── 档案录入直方图 ──────────────────────────────────────── */}
           {historyMonths.entries.length > 0 && (
@@ -418,7 +449,7 @@ export default function StrataView({
               height={lanesH + YEAR_LABEL_H}
               className={hoveredYear === year ? 'fill-foreground/5' : 'fill-transparent'}
               onMouseEnter={() => {
-                if (!isTouchTap()) setHoveredYear(year);
+                if (!isTouch()) setHoveredYear(year);
               }}
               onMouseLeave={() => setHoveredYear(null)}
             />
@@ -471,7 +502,7 @@ export default function StrataView({
                     }
                   }}
                   onMouseEnter={() => {
-                    if (!isTouchTap()) setHoveredLane(sl.type);
+                    if (!isTouch()) setHoveredLane(sl.type);
                   }}
                   onMouseLeave={() => setHoveredLane(null)}
                 >
@@ -534,9 +565,8 @@ export default function StrataView({
 
           {/* ─── 底部年份 ────────────────────────────────────────────── */}
           {yearRange.map((year, colIdx) => {
-            const isEnd = colIdx === 0 || colIdx === yearRange.length - 1;
             const isActive = hoveredYear === year || selectedCell?.year === year;
-            if (!isEnd && !isActive && year % 5 !== 0) return null;
+            if (!isActive && !yearLabels.has(year)) return null;
             return (
               <text
                 key={year}
@@ -551,30 +581,8 @@ export default function StrataView({
               </text>
             );
           })}
-
-          {/* ─── 时间播头。最后画：触控区要在最上层 ───────────────────── */}
-          {showRibbon && timeline.cutoff !== null && (
-            <StrataTimelineRibbon
-              years={yearRange}
-              currentYear={timeline.cutoff}
-              onYearChange={timeline.preview}
-              onYearCommit={timeline.commit}
-              onYearCancel={timeline.cancel}
-              onPlayStep={timeline.advance}
-              playing={timeline.playing}
-              onPlayComplete={timeline.completePlay}
-              xOffset={axisX}
-              // 跟下方年份列严格对齐，虚线才能正中落在 cutoff 那一列
-              axisWidth={yearRange.length * colW}
-              yTop={topPad}
-              ribbonH={ribbonH}
-              dropLineH={RIBBON_GAP + HISTORY_H + historyGap + lanesH + YEAR_LABEL_H}
-              fontSize={fontSize}
-            />
-          )}
         </svg>
       </div>
-      {!isCompact && playButton}
     </div>
   );
 
@@ -683,7 +691,7 @@ export default function StrataView({
         </>
       )}
       <InfoDock
-        open={cellInfo !== undefined || laneInfo !== undefined}
+        selected={cellInfo || laneInfo ? selectionKey(selection) : null}
         onClose={() => setSelection(null)}
         closeLabel={t('strata.selection.close')}
         side={dockSide}

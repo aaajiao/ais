@@ -57,12 +57,8 @@ export function StrataBlock({
         'focus:outline-none focus-visible:outline-2 focus-visible:outline-foreground',
         !disabled && 'cursor-pointer'
       )}
-      onMouseEnter={() => {
-        if (!isTouchTap()) onHover(artwork);
-      }}
-      onMouseLeave={() => {
-        if (!isTouchTap()) onHover(null);
-      }}
+      onMouseEnter={() => onHover(artwork)}
+      onMouseLeave={() => onHover(null)}
       onClick={(e) => {
         if (isTouchTap()) return;
         e.stopPropagation();

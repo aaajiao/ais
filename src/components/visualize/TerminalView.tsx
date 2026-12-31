@@ -66,12 +66,14 @@ export default function TerminalView({
   );
 
   // ─── 排版：容器放得下几个等宽字符 ─────────────────────────────────────────
-  const [preRef, pre] = useElementSize<HTMLPreElement>();
+  // 量的是外框，不能量 <pre> 自己：横向滚动时 <pre> 会被内容撑宽，量出来又"放得下"了，
+  // 两种排版每一帧来回切
+  const [areaRef, area] = useElementSize<HTMLDivElement>();
   // 100ch 宽的空元素，用来量实际字体的字宽（iOS 的 SF Mono 和别处不一样宽）
   const [rulerRef, ruler] = useElementSize<HTMLSpanElement>();
   const available =
-    pre.width > 0 && ruler.width > 0
-      ? Math.floor((pre.width / ruler.width) * 100)
+    area.width > 0 && ruler.width > 0
+      ? Math.floor((area.width / ruler.width) * 100)
       : null;
   const layout = useMemo(() => layoutTerminal(rows, available), [rows, available]);
   const isStacked = layout.lines.length > 1;
@@ -211,8 +213,9 @@ export default function TerminalView({
 
       {/* 放得下就不能有 overflow：overflow 容器会让吸顶的列名失效 */}
       <div className={cn('border border-border', layout.overflows && 'overflow-x-auto')}>
+        {/* 宽度 = <pre> 去掉左右内边距之后能放字的宽度 */}
+        <div ref={areaRef} className="mx-2 lg:mx-4" aria-hidden="true" />
         <pre
-          ref={preRef}
           className={cn(
             // 手机上各宽度同一个字号，折叠 / 展开时行高不变
             'relative font-mono text-[11px] leading-4 lg:text-xs lg:leading-relaxed bg-muted/10 p-2 lg:p-4',

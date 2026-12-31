@@ -496,7 +496,7 @@ describe('StrataView', () => {
 
   it('DegenerateGlyph 的 X 用 stroke-background（不是 stroke-foreground）', () => {
     // 同色叠加 (fill-foreground + stroke-foreground) X 不可见。
-    // 这条守护让 glyph 跟 OwnershipBlock X 的修复保持一致。
+    // 这条守护让 glyph 跟 StrataBlock X 的修复保持一致。
     renderStrata();
     const wrap = screen.getByTestId('legend-glyph-degenerate');
     const xGroup = wrap.querySelector('svg > g');

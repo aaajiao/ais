@@ -125,9 +125,12 @@ export function DiasporaInfo({
               count: active.node.editionCount,
             })
           : null;
+    const ClickIcon =
+      active.kind === 'ghost' || active.kind === 'anonymous' ? ArrowRight : Pin;
     return (
       <div className="relative pr-6">
-        <Pin
+        {/* 图钉 = 点了会钉住；空心圆和匿名点一点就打开版本页，用箭头 */}
+        <ClickIcon
           className="absolute top-0 right-0 w-3 h-3 text-muted-foreground opacity-60"
           aria-hidden="true"
         />

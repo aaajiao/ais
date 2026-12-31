@@ -74,7 +74,7 @@ export default function Visualize() {
   return (
     <div className="px-4 lg:px-8 py-3 lg:py-6 space-y-3 lg:space-y-6">
       {/* 移动端：导航栏已经写着当前页，标题和副标题只留给屏幕阅读器，把高度让给图 */}
-      <header className={selectedArtworkTitle ? 'space-y-2' : 'sr-only lg:not-sr-only lg:space-y-2'}>
+      <header className={selectedArtworkTitle ? 'space-y-2' : 'max-lg:sr-only lg:space-y-2'}>
         <div className="flex flex-wrap items-baseline gap-3">
           <h1 className="sr-only lg:not-sr-only text-2xl font-bold tracking-tight">{t('title')}</h1>
           {/* M3a: selection chip —— 显示当前跨视图选中的作品，× 清除 */}

@@ -36,9 +36,6 @@ export function MarketsDot({
   onOpen,
   isTouchTap,
 }: MarketsDotProps) {
-  const hover = (next: VizEdition | null) => {
-    if (!isTouchTap()) onHover(next);
-  };
   return (
     <g
       role="button"
@@ -49,9 +46,9 @@ export function MarketsDot({
       data-selected={isArtworkSelected || undefined}
       data-markets-picked={isPicked || undefined}
       className="cursor-pointer outline-none focus-visible:[&>circle]:opacity-100"
-      onMouseEnter={() => hover(edition)}
-      onMouseLeave={() => hover(null)}
-      onFocus={() => hover(edition)}
+      onMouseEnter={() => onHover(edition)}
+      onMouseLeave={() => onHover(null)}
+      onFocus={() => onHover(edition)}
       onBlur={() => onHover(null)}
       onClick={() => {
         if (!isTouchTap()) onOpen(edition);

@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { screen, fireEvent } from '@testing-library/react';
 import { renderWithClient } from '@/test/test-utils';
 import MarketsTimelineRibbon from './MarketsTimelineRibbon';
+import { estimateTextWidth } from './svgText';
 
 function renderRibbon(
   overrides: Partial<React.ComponentProps<typeof MarketsTimelineRibbon>> = {}
@@ -96,7 +97,7 @@ describe('MarketsTimelineRibbon', () => {
 
   it('键盘改 slider value → 触发 onDateChange（保留 a11y）', () => {
     // pointer 已迁到 overlay rect；range input 仍在，仅服务键盘 / screen reader
-    // a11y。fireEvent.change 模拟键盘步进（← → 调 setIdx）。
+    // a11y。fireEvent.change 模拟键盘步进（← →）。
     const onDateChange = vi.fn();
     renderRibbon({ onDateChange });
     const slider = screen.getByRole('slider');
@@ -222,13 +223,41 @@ describe('MarketsTimelineRibbon', () => {
     expect(onDateChange).not.toHaveBeenCalled();
   });
 
-  it('overlay 宽度 = axisWidth，不延伸到 Play 按钮区域', () => {
+  it('overlay 两端各多出半个 ▼ 的宽度，标记停在尽头也拖得动', () => {
     const { container } = renderRibbon();
     const overlay = container.querySelector(
       '[data-testid="markets-ribbon-click-overlay"]'
     );
-    expect(overlay?.getAttribute('width')).toBe('500');
-    expect(overlay?.getAttribute('x')).toBe('0');
+    expect(overlay?.getAttribute('width')).toBe('516');
+    expect(overlay?.getAttribute('x')).toBe('-8');
+  });
+
+  it('刻度文字不互相重叠，也不超出轴的两端', () => {
+    for (const axisWidth of [334, 500, 750]) {
+      for (const years of [3, 7, 12, 17]) {
+        const { container, unmount } = renderRibbon({
+          dates: Array.from({ length: years * 2 }, (_, i) => `${2008 + (i >> 1)}-0${1 + (i % 2) * 5}-01`),
+          currentDate: '2008-01-01',
+          axisWidth,
+          fontSize: 11,
+        });
+        const labels = Array.from(
+          container.querySelectorAll('[data-testid="visualize-timeline"] text')
+        )
+          .filter((el) => el.getAttribute('data-testid') !== 'visualize-timeline-current')
+          .map((el) => {
+            const half = estimateTextWidth(el.textContent!, 11) / 2;
+            const x = Number(el.getAttribute('x'));
+            return { from: x - half, to: x + half };
+          })
+          .sort((a, b) => a.from - b.from);
+        expect(labels.length).toBeGreaterThanOrEqual(2);
+        expect(labels[0].from).toBeGreaterThanOrEqual(-0.01);
+        expect(labels.at(-1)!.to).toBeLessThanOrEqual(axisWidth + 0.01);
+        labels.slice(1).forEach((l, i) => expect(l.from).toBeGreaterThan(labels[i].to));
+        unmount();
+      }
+    }
   });
 
   it('点击 X 位置后 marker 落点跟选中 date 的时间映射一致（连续坐标系闭环）', () => {

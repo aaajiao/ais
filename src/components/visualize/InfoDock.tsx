@@ -1,12 +1,13 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowRight, X } from 'lucide-react';
 import { IconButton } from '@/components/ui/icon-button';
 import { useIsCompact } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/utils';
+import { DOUBLE_TAP_SETTLE_MS } from './useTouchTap';
 
 export interface InfoDockProps {
-  /** 有选中内容。移动端为 true 时贴在底部导航上方，随时可见 */
-  open: boolean;
+  /** 选中内容的 key；没选中为 null。移动端有选中时贴在底部导航上方，随时可见 */
+  selected: string | null;
   onClose: () => void;
   closeLabel: string;
   /** 矮横屏时靠哪边：放在选中元素的对侧，不盖住它 */
@@ -21,16 +22,25 @@ export interface InfoDockProps {
  * - 移动端且有选中：`sticky bottom-0`，贴着底部导航。用 sticky 而不是 fixed，
  *   是因为它自己占位，滚到底时不会盖住最后几行；`<main>` 的 padding-bottom 已经
  *   让开了导航栏，所以 bottom 就是 0，不要再加 nav 高度。
+ *
+ * 信息条是第一下点出来的，常常正好弹在手指下面。刚换选中的一小段时间里它不接触摸：
+ * 双击的第二下要穿过去落在图上，不能变成点开某一行。
  */
 export function InfoDock({
-  open,
+  selected,
   onClose,
   closeLabel,
   side = 'right',
   children,
 }: InfoDockProps) {
   const isCompact = useIsCompact();
-  const docked = isCompact && open;
+  const docked = isCompact && selected !== null;
+  const dockKey = docked ? selected : null;
+  const [settledKey, setSettledKey] = useState<string | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettledKey(dockKey), DOUBLE_TAP_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [dockKey]);
   return (
     <div
       data-testid="visualize-info"
@@ -43,6 +53,7 @@ export function InfoDock({
               'max-h-[45dvh] overflow-y-auto overscroll-contain',
               'short:mx-0 short:w-[22rem] short:max-w-[50%] short:border short:max-h-[60dvh]',
               side === 'left' ? 'short:mr-auto' : 'short:ml-auto',
+              settledKey !== dockKey && 'pointer-events-none',
             ]
           : 'min-h-[3.5rem] border-border space-y-0.5'
       )}

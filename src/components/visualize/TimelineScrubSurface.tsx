@@ -6,6 +6,8 @@ export interface TimelineScrubSurfaceProps<T> {
   currentIdx: number;
   width: number;
   height: number;
+  /** 触控区两端各多出多少（本地坐标）。标记停在轴的尽头时，外侧那一半也要按得住 */
+  overhang?: number;
   /** 把轴上的位置换成最近的值。x 是本地坐标 0..width；slop 是手指半径对应的本地长度 */
   pick: (x: number, slop: number) => T;
   /** 拖动途中 */
@@ -38,6 +40,7 @@ export function TimelineScrubSurface<T>({
   currentIdx,
   width,
   height,
+  overhang = 0,
   pick,
   onChange,
   onCommit,
@@ -48,11 +51,13 @@ export function TimelineScrubSurface<T>({
   const { t } = useTranslation('visualize');
   const [focused, setFocused] = useState(false);
   const drag = useRef<{ startX: number; active: boolean; value: T | null } | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const pressedByTouch = useRef(false);
 
   const valueAt = (e: React.PointerEvent<SVGRectElement>): T => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const scale = rect.width > 0 ? width / rect.width : 0;
-    const x = Math.max(0, Math.min(width, (e.clientX - rect.left) * scale));
+    const scale = rect.width > 0 ? (width + overhang * 2) / rect.width : 0;
+    const x = Math.max(0, Math.min(width, (e.clientX - rect.left) * scale - overhang));
     return pick(x, e.pointerType === 'touch' ? FINGER_R * scale : 0);
   };
   const scrub = (e: React.PointerEvent<SVGRectElement>) => {
@@ -67,6 +72,7 @@ export function TimelineScrubSurface<T>({
     <>
       <foreignObject x={0} y={0} width={width} height={height} pointerEvents="none">
         <input
+          ref={inputRef}
           type="range"
           min={0}
           max={values.length - 1}
@@ -77,7 +83,9 @@ export function TimelineScrubSurface<T>({
             onChange(next);
             onCommit?.(next);
           }}
-          onFocus={() => setFocused(true)}
+          // 鼠标点时间轴也会把焦点给它（见下面的 onMouseDown），那时不画焦点框
+          onFocus={() => setFocused(!drag.current)}
+          onKeyDown={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           aria-label={t('timeline.ariaSlider')}
           aria-valuemin={0}
@@ -97,9 +105,9 @@ export function TimelineScrubSurface<T>({
       </foreignObject>
       <rect
         data-testid={testId}
-        x={0}
+        x={-overhang}
         y={0}
-        width={width}
+        width={width + overhang * 2}
         height={height}
         fill="transparent"
         pointerEvents="all"
@@ -116,8 +124,15 @@ export function TimelineScrubSurface<T>({
             /* noop */
           }
           const isTouch = e.pointerType === 'touch';
+          pressedByTouch.current = isTouch;
           drag.current = { startX: e.clientX, active: !isTouch, value: null };
           if (!isTouch) scrub(e);
+        }}
+        // 鼠标点完可以接着按方向键一格一格走
+        onMouseDown={(e) => {
+          if (pressedByTouch.current || e.button > 0) return;
+          e.preventDefault();
+          inputRef.current?.focus({ preventScroll: true });
         }}
         onPointerMove={(e) => {
           if (!drag.current) return;
@@ -135,9 +150,10 @@ export function TimelineScrubSurface<T>({
           if (value !== null) onCommit?.(value);
         }}
         onPointerCancel={() => {
-          if (!drag.current) return;
+          // 还没开始拖就被拿去滚页面：什么都没变，正在播放的话也不要停
+          const wasActive = drag.current?.active;
           drag.current = null;
-          onCancel?.();
+          if (wasActive) onCancel?.();
         }}
       />
     </>

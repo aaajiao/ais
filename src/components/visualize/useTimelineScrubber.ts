@@ -29,8 +29,6 @@ export interface UseTimelineScrubberResult {
   currentIdx: number;
   /** values.length > 1 才"启用" —— 单点时 ribbon 不渲染 */
   enabled: boolean;
-  /** 按 index 取出对应 value 并触发 onChange，越界忽略 */
-  setIdx: (idx: number) => void;
 }
 
 const DEFAULT_DURATION_MS = 6000;
@@ -54,6 +52,13 @@ export function useTimelineScrubber<T>(
   const startTsRef = useRef<number | null>(null);
   const startIdxRef = useRef<number>(0);
 
+  // 播放要几秒，途中 URL 会变、数据会刷新。每一帧都读最新的，不能用开播那一刻的：
+  // 旧回调会把途中清掉的选中项写回 URL
+  const latest = useRef({ values, onChange, onPlayComplete });
+  useEffect(() => {
+    latest.current = { values, onChange, onPlayComplete };
+  });
+
   useEffect(() => {
     if (!playing) {
       if (rafRef.current !== null) {
@@ -71,22 +76,26 @@ export function useTimelineScrubber<T>(
     startTsRef.current = null;
     startIdxRef.current = currentIdx >= len - 1 ? 0 : currentIdx;
     // 这个 effect 只在 playing 翻转时跑，闭包里的 current 是开播那一刻的，要自己记进度
-    let shownIdx = currentIdx;
+    let shown = current;
 
     const tick = (ts: number) => {
       if (startTsRef.current === null) startTsRef.current = ts;
       const elapsed = ts - startTsRef.current;
       const progress = Math.min(1, elapsed / durationMs);
+      const now = latest.current;
+      const lastIdx = now.values.length - 1;
       const fromIdx = startIdxRef.current;
-      const span = len - 1 - fromIdx;
-      const nextIdx =
-        span <= 0 ? len - 1 : Math.min(len - 1, fromIdx + Math.floor(progress * span));
-      if (nextIdx !== shownIdx) {
-        shownIdx = nextIdx;
-        onChange(values[nextIdx]);
+      const span = lastIdx - fromIdx;
+      const next =
+        now.values[
+          span <= 0 ? lastIdx : Math.min(lastIdx, fromIdx + Math.floor(progress * span))
+        ];
+      if (next !== undefined && next !== shown) {
+        shown = next;
+        now.onChange(next);
       }
       if (progress >= 1) {
-        onPlayComplete?.();
+        now.onPlayComplete?.();
         return;
       }
       rafRef.current = requestAnimationFrame(tick);
@@ -99,20 +108,13 @@ export function useTimelineScrubber<T>(
         rafRef.current = null;
       }
     };
-    // 仅当 playing 翻转时启动/停止；rAF 内部读 ref / props 拿最新值，
+    // 仅当 playing 翻转时启动/停止；rAF 内部读 latest 拿最新值，
     // 把 values/current/onChange 加进依赖会让 play 每帧重启。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing]);
 
-  const setIdx = (idx: number) => {
-    if (Number.isFinite(idx) && idx >= 0 && idx < len) {
-      onChange(values[idx]);
-    }
-  };
-
   return {
     currentIdx,
     enabled: len > 1,
-    setIdx,
   };
 }

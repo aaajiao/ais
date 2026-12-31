@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { screen, fireEvent } from '@testing-library/react';
 import { renderWithClient } from '@/test/test-utils';
+import { mockViewport } from '@/test/viewport';
 import TerminalView from './TerminalView';
 import type {
   VizArtwork,
@@ -221,6 +222,20 @@ describe('TerminalView a11y & responsive', () => {
       'true'
     );
     expect(screen.getAllByRole('heading', { level: 3 }).length).toBeGreaterThan(0);
+  });
+
+  it('量的是外框，不是 <pre>：横向滚动时 <pre> 被内容撑宽，不会又当成"放得下"', () => {
+    mockViewport({ compact: true });
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element
+    ) {
+      // 100 个字符 660px；外框 200px 只放得下 30 个；<pre> 自己已经被撑到 900px
+      const width = this.tagName === 'PRE' ? 900 : this.tagName === 'SPAN' ? 660 : 200;
+      return { width, height: 20, x: 0, y: 0, left: 0, top: 0, right: width, bottom: 20 } as DOMRect;
+    });
+    const { container } = renderTerminal();
+    expect(container.querySelector('pre')!.className).toContain('w-max');
+    vi.restoreAllMocks();
   });
 
   it('row.id 为空时不渲染为 button（防御）', () => {

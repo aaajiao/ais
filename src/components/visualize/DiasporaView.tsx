@@ -291,7 +291,7 @@ export default function DiasporaView({
       )}
 
       <InfoDock
-        open={pinned !== null}
+        selected={pinned ? pinnedKey : null}
         onClose={unpin}
         closeLabel={t('diaspora.pin.unpinAria')}
         side={dockSide}

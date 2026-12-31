@@ -1,4 +1,5 @@
 import type { VizEdition } from '@/hooks/queries/useVisualizationData';
+import { playButtonRoom } from './timelineLayout';
 
 export interface CurrencyGroup {
   currency: string;
@@ -110,6 +111,9 @@ function stableUnit(id: string): number {
 
 // ─── layoutMarkets ──────────────────────────────────────────────────────────
 
+/** 时间轴触控区两端多出来的宽度：▼ 停在尽头时，外侧那一半也要按得住 */
+export const RIBBON_OVERHANG = 8;
+
 export interface MarketsLayout {
   canvasW: number;
   padX: number;
@@ -156,6 +160,11 @@ export function layoutMarkets(opts: {
   const padX = isCompact ? 8 : 16;
   const canvasW = isCompact ? width : Math.max(800, padX * 2 + 120 * currencyCount);
   const colW = currencyCount > 0 ? (canvasW - padX * 2) / currencyCount : 0;
+  // 电脑上播放按钮叠在时间轴右边，按钮是固定像素，画布会缩放。再让出标记的一半，
+  // 停在"最新"时不会压在按钮下面
+  const axisRight = isCompact
+    ? padX
+    : Math.max(32, playButtonRoom(canvasW, width) + RIBBON_OVERHANG);
   const ribbonTop = isCompact ? 2 : 8;
   const ribbonH = 44;
   const headerTop = ribbonTop + (hasRibbon ? ribbonH + 8 : 0);
@@ -173,8 +182,7 @@ export function layoutMarkets(opts: {
     fontSize: isCompact ? 11 : 9,
     ribbonTop,
     ribbonH,
-    // 电脑上播放按钮叠在时间轴右端，给它让位
-    axisW: canvasW - padX * 2 - (isCompact ? 0 : 16),
+    axisW: canvasW - padX - axisRight,
     headerTop,
     panelTop,
     panelH,

@@ -56,10 +56,16 @@ describe('镜头运算', () => {
 
 // ─── hook ──────────────────────────────────────────────────────────────────
 
-function Harness({ onClick = () => {} }: { onClick?: () => void }) {
+function Harness({
+  onClick = () => {},
+  maxZoom = MAX,
+}: {
+  onClick?: () => void;
+  maxZoom?: number;
+}) {
   const { surfaceRef, camera, zoomIn, zoomOut, onKeyDown } = useMapGestures({
     viewport: VIEW,
-    maxZoom: MAX,
+    maxZoom,
   });
   return (
     <main style={{ overflowY: 'auto' }}>
@@ -154,6 +160,86 @@ describe('useMapGestures', () => {
     expect(camera().y).toBeCloseTo(0.75);
   });
 
+  it('捏合完先抬起一根手指：剩下那根的抖动不平移，也不甩出去', () => {
+    render(<Harness />);
+    touch('touchStart', [150, 100], [250, 100]);
+    touch('touchMove', [100, 100], [300, 100]);
+    const pinched = camera();
+    touch('touchEnd', [300, 100]);
+    touch('touchMove', [304, 100]);
+    expect(camera()).toEqual(pinched);
+    // 走远一点才算拖；刚捏完就松手没有惯性
+    touch('touchMove', [280, 100]);
+    touch('touchMove', [260, 100]);
+    const dragged = camera();
+    expect(dragged.x).toBeGreaterThan(pinched.x);
+    touch('touchEnd');
+    settle(600);
+    expect(camera()).toEqual(dragged);
+  });
+
+  it('抬起一根手指的事件没收到：不会按旧坐标跳一下', () => {
+    render(<Harness />);
+    touch('touchStart', [150, 100], [250, 100]);
+    touch('touchMove', [100, 100], [300, 100]);
+    const pinched = camera();
+    touch('touchMove', [300, 100]);
+    expect(camera()).toEqual(pinched);
+    touch('touchMove', [280, 100]);
+    expect(camera().x - pinched.x).toBeCloseTo(20 / (VIEW.width * 2));
+  });
+
+  it('图还在滑时点一下：只是停住，不选中，也不算双击的第一下', () => {
+    const onClick = vi.fn();
+    render(<Harness onClick={onClick} />);
+    pinch();
+    const fling = () => {
+      touch('touchStart', [300, 100]);
+      settle(10);
+      touch('touchMove', [280, 100]);
+      settle(10);
+      touch('touchMove', [260, 100]);
+      touch('touchEnd');
+      settle(40);
+    };
+    fling();
+    const node = screen.getByText('node');
+    tap(200, 100);
+    fireEvent.click(node);
+    expect(onClick).not.toHaveBeenCalled();
+    const stopped = camera();
+    settle(100);
+    expect(camera()).toEqual(stopped);
+    // 接着的一下是普通点击，图不缩放
+    tap(200, 100);
+    settle(500);
+    fireEvent.click(node);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(camera()).toEqual(stopped);
+  });
+
+  it('转屏后放大上限变小：显示和手势立刻用同一个倍数，转回来还原', () => {
+    const { rerender } = render(<Harness maxZoom={6} />);
+    for (let i = 0; i < 6; i++) fireEvent.click(screen.getByText('in'));
+    settle();
+    expect(camera().zoom).toBeCloseTo(6);
+    rerender(<Harness maxZoom={4} />);
+    expect(camera().zoom).toBe(4);
+    const { x } = camera();
+    touch('touchStart', [200, 100]);
+    touch('touchMove', [180, 100]);
+    expect(camera().x - x).toBeCloseTo(20 / (VIEW.width * 4));
+  });
+
+  it('连按两次放大，按得多快结果都一样', () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByText('in'));
+    settle(50);
+    fireEvent.click(screen.getByText('in'));
+    settle();
+    expect(camera().zoom).toBeCloseTo(2.25);
+  });
+
   it('双击放大到 2.5×，再双击回全图', () => {
     render(<Harness />);
     tap(200, 100);
@@ -214,6 +300,20 @@ describe('useMapGestures', () => {
     fireEvent.mouseUp(window, { clientX: 200, clientY: 100 });
     fireEvent.click(node);
     expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('没收到 mouseup（弹出过菜单）：图不会一直跟着鼠标；Ctrl + 单击不算拖', () => {
+    render(<Harness />);
+    fireEvent.doubleClick(surface(), { clientX: 200, clientY: 100 });
+    settle();
+    const before = camera();
+    fireEvent.mouseDown(surface(), { button: 0, clientX: 200, clientY: 100 });
+    fireEvent.mouseMove(window, { buttons: 0, clientX: 150, clientY: 100 });
+    fireEvent.mouseMove(window, { buttons: 0, clientX: 100, clientY: 100 });
+    expect(camera()).toEqual(before);
+    fireEvent.mouseDown(surface(), { button: 0, ctrlKey: true, clientX: 200, clientY: 100 });
+    fireEvent.mouseMove(window, { buttons: 1, clientX: 150, clientY: 100 });
+    expect(camera()).toEqual(before);
   });
 
   it('按钮和键盘：缩小贴近全图时直接回到全图', () => {

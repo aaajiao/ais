@@ -9,6 +9,7 @@ import {
   buildActivityHistogram,
   spreadDots,
   layoutMarkets,
+  RIBBON_OVERHANG,
 } from './marketsUtils';
 import type { VizEdition } from '@/hooks/queries/useVisualizationData';
 
@@ -378,6 +379,15 @@ describe('layoutMarkets', () => {
     expect(layoutMarkets({ ...compact, isShort: true }).canvasH).toBeLessThan(tall.canvasH);
     expect(layoutMarkets({ ...compact, hasRibbon: false }).panelTop).toBeLessThan(tall.panelTop);
     expect(layoutMarkets({ ...compact, hasNoPrice: false }).canvasH).toBe(tall.panelEnd);
+  });
+
+  it('电脑：时间轴在播放按钮左边结束，图缩得多小都一样', () => {
+    for (const width of [560, 700, 960, 1200, 1600]) {
+      const l = layoutMarkets({ ...base, width, isCompact: false });
+      const px = width / l.canvasW;
+      const surfaceRight = (l.padX + l.axisW + RIBBON_OVERHANG) * px;
+      expect(surfaceRight).toBeLessThanOrEqual(width - 36);
+    }
   });
 
   it('电脑：至少 800 宽，货币多时加宽', () => {

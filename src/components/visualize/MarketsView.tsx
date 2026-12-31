@@ -77,7 +77,7 @@ export default function MarketsView({
   const isCompact = useIsCompact();
   const isShort = useIsShort();
   const [measureRef, measured] = useElementSize<HTMLDivElement>();
-  const { onPointerDownCapture, isTouchTap, tapPoint } = useTouchTap();
+  const { pointerProps, isTouch, isTouchTap, tapPoint } = useTouchTap(isCompact);
 
   const [hoveredEdition, setHoveredEdition] = useState<VizEdition | null>(null);
   /** 手机上点中的那一笔（edition id） */
@@ -137,7 +137,7 @@ export default function MarketsView({
   const layout = useMemo(
     () =>
       layoutMarkets({
-        width: measured.width || 360,
+        width: measured.width || (isCompact ? 360 : 1200),
         isCompact,
         isShort,
         currencyCount: groups.length,
@@ -202,10 +202,13 @@ export default function MarketsView({
     );
   }
 
+  /** 作品在回收站里时没有名字，只显示编号 */
   const nameOf = (ed: VizEdition) => {
     const artwork = artworkMap.get(ed.artwork_id);
-    return artwork?.title_en || artwork?.title_cn || ed.artwork_id;
+    return artwork?.title_en || artwork?.title_cn || null;
   };
+  const headingOf = (ed: VizEdition) =>
+    [ed.inventory_number ?? '—', nameOf(ed)].filter(Boolean).join(' · ');
   const openEdition = (ed: VizEdition) => {
     if (ed.id) navigate(`/editions/${ed.id}`);
   };
@@ -219,6 +222,7 @@ export default function MarketsView({
     const x = tap.x * scale;
     const y = tap.y * scale;
     if (y < layout.headerTop) return; // 时间轴
+    setHoveredEdition(null); // 混用鼠标时，之前指着的那一笔会盖住刚点中的
     const near = nearestTargets(dots, x, y);
     const stacked = nearestTargets(dots, x, y, OVERLAP_SLOP);
     const i = stacked.findIndex((d) => d.id === pickedId);
@@ -236,7 +240,6 @@ export default function MarketsView({
       !isAtLatest && (!edition.sale_date || edition.sale_date > cutoff);
     const isArtworkSelected =
       selectedArtworkId !== null && edition.artwork_id === selectedArtworkId;
-    const inv = edition.inventory_number ?? '—';
     return (
       <MarketsDot
         key={edition.id || `dot-${i}`}
@@ -256,17 +259,19 @@ export default function MarketsView({
         }
         ariaLabel={
           currency === null
-            ? `${inv} · ${nameOf(edition)}`
+            ? headingOf(edition)
             : t('markets.dotLabel', {
-                inv,
-                title: nameOf(edition),
+                inv: edition.inventory_number ?? '—',
+                title: nameOf(edition) ?? '—',
                 price: formatPrice(Number(edition.sale_price), currency),
               })
         }
         isPicked={isPicked}
         isHovered={isHovered}
         isArtworkSelected={isArtworkSelected}
-        onHover={setHoveredEdition}
+        onHover={(hovered) => {
+          if (!hovered || !isTouch()) setHoveredEdition(hovered);
+        }}
         onOpen={openEdition}
         isTouchTap={isTouchTap}
       />
@@ -283,6 +288,8 @@ export default function MarketsView({
 
   const chart = (
     <div className="relative border border-border">
+      {/* 播放按钮和时间轴都排在前面：键盘用户不用先走完所有圆点 */}
+      {!isCompact && playButton}
       <div ref={measureRef}>
         <svg
           viewBox={`0 0 ${canvasW} ${canvasH}`}
@@ -292,9 +299,29 @@ export default function MarketsView({
           style={{ touchAction: 'pan-y pinch-zoom' }}
           role="img"
           aria-label={t('markets.heading')}
-          onPointerDownCapture={onPointerDownCapture}
+          {...pointerProps}
           onClick={handleSurfaceClick}
         >
+          {/* ─── 时间播头 ────────────────────────────────────────────── */}
+          {showRibbon && cutoff !== null && (
+            <MarketsTimelineRibbon
+              dates={stopDates}
+              saleDates={allSaleDates}
+              currentDate={cutoff}
+              onDateChange={timeline.preview}
+              onDateCommit={timeline.commit}
+              onDateCancel={timeline.cancel}
+              onPlayStep={timeline.advance}
+              playing={timeline.playing}
+              onPlayComplete={timeline.completePlay}
+              xOffset={padX}
+              axisWidth={layout.axisW}
+              yTop={layout.ribbonTop}
+              ribbonH={layout.ribbonH}
+              fontSize={fontSize}
+            />
+          )}
+
           {/* ─── 货币列 ──────────────────────────────────────────────── */}
           {groups.map(({ currency, stats }, colIdx) => {
             const colLeft = padX + colIdx * colW;
@@ -375,29 +402,8 @@ export default function MarketsView({
               {dots.filter((d) => d.currency === null).map(renderDot)}
             </g>
           )}
-
-          {/* ─── 时间播头。最后画：触控区要在最上层 ───────────────────── */}
-          {showRibbon && cutoff !== null && (
-            <MarketsTimelineRibbon
-              dates={stopDates}
-              saleDates={allSaleDates}
-              currentDate={cutoff}
-              onDateChange={timeline.preview}
-              onDateCommit={timeline.commit}
-              onDateCancel={timeline.cancel}
-              onPlayStep={timeline.advance}
-              playing={timeline.playing}
-              onPlayComplete={timeline.completePlay}
-              xOffset={padX}
-              axisWidth={layout.axisW}
-              yTop={layout.ribbonTop}
-              ribbonH={layout.ribbonH}
-              fontSize={fontSize}
-            />
-          )}
         </svg>
       </div>
-      {!isCompact && playButton}
     </div>
   );
 
@@ -438,7 +444,7 @@ export default function MarketsView({
       {legend}
       <ViewDescription>{t('markets.description')}</ViewDescription>
       <InfoDock
-        open={picked !== undefined}
+        selected={picked?.id ?? null}
         onClose={() => setPickedId(null)}
         closeLabel={t('markets.selection.close')}
         side={dockSide}
@@ -446,7 +452,7 @@ export default function MarketsView({
         {shown ? (
           <>
             <div className="font-bold">
-              {shown.inventory_number ?? '—'} · {nameOf(shown)}
+              {headingOf(shown)}
             </div>
             <div className="text-muted-foreground">
               {Number(shown.sale_price) > 0

@@ -78,7 +78,7 @@ export function DiasporaMap({
   const { t } = useTranslation('visualize');
   const { t: tStatus } = useTranslation('status');
   const navigate = useNavigate();
-  const { onPointerDownCapture, isTouchTap, tapPoint } = useTouchTap();
+  const { pointerProps, isTouch, isTouchTap, tapPoint } = useTouchTap(isCompact);
 
   // ─── 布局（只跟数据和容器宽高比有关，缩放平移不重算）─────────────────────
   const baseScale = frame.height / LAYOUT_H;
@@ -218,7 +218,10 @@ export function DiasporaMap({
   const renderLabel = (key: string, opacity: number) => {
     const at = labels.get(key);
     const lines = labelText.get(key);
-    if (!at || !lines) return null;
+    if (!lines) return null;
+    // 放不下的名字留一个空元素，不能卸载：手指如果正好从这个名字上开始拖，元素一消失
+    // 后续的 touchmove / touchend 就收不到，图会停在半路
+    if (!at) return lines.map((_, i) => <text key={i} />);
     return lines.map((line, i) => (
       <text
         key={i}
@@ -249,6 +252,7 @@ export function DiasporaMap({
       onBlankClick();
       return;
     }
+    onHover(null); // 混用鼠标时，之前指着的节点不再算
     const { x, y } = tapPoint(e.currentTarget);
     const targets = [
       ...locations,
@@ -270,13 +274,12 @@ export function DiasporaMap({
     'data-key': key,
     role: 'button',
     tabIndex: 0,
-    className: 'cursor-pointer focus:outline-none',
+    className:
+      'cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-foreground',
     onMouseEnter: () => {
-      if (!isTouchTap()) onHover(key);
+      if (!isTouch()) onHover(key);
     },
-    onMouseLeave: () => {
-      if (!isTouchTap()) onHover(null);
-    },
+    onMouseLeave: () => onHover(null),
     onClick: (e: React.MouseEvent) => {
       // 手指点：冒泡给画布，由画布找最近的节点
       if (isTouchTap()) return;
@@ -358,7 +361,7 @@ export function DiasporaMap({
       style={{ cursor: isPanning ? 'grabbing' : isZoomed ? 'grab' : 'default' }}
       role="img"
       aria-label={t('diaspora.heading')}
-      onPointerDownCapture={onPointerDownCapture}
+      {...pointerProps}
       onClick={handleSurfaceClick}
     >
       {/* ─── Time-spiral 参考圈（inner / outer-data / ghost）─────────────

@@ -6,7 +6,7 @@ import { TimelineScrubSurface } from './TimelineScrubSurface';
 
 const YEARS = [2010, 2011, 2012, 2013];
 
-function setup() {
+function setup(overhang = 0) {
   const spies = { onChange: vi.fn(), onCommit: vi.fn(), onCancel: vi.fn() };
   renderWithClient(
     <svg>
@@ -16,6 +16,7 @@ function setup() {
         currentIdx={3}
         width={400}
         height={44}
+        overhang={overhang}
         pick={(x) => YEARS[Math.min(3, Math.floor(x / 100))]}
         valueText="2013"
         {...spies}
@@ -35,14 +36,37 @@ describe('TimelineScrubSurface', () => {
   beforeEach(() => mockElementRect(400, 44));
   afterEach(() => vi.restoreAllMocks());
 
-  it('手指按下、微动都不改值（可能是要滚页面）；被取消就什么都没发生', () => {
+  it('手指按下、微动都不改值（可能是要滚页面）；被取消就什么都没发生，播放也不停', () => {
     const { fire, onChange, onCommit, onCancel } = setup();
     fire('pointerDown', 150);
     fire('pointerMove', 154);
     fire('pointerCancel', 154);
     expect(onChange).not.toHaveBeenCalled();
     expect(onCommit).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it('已经在拖了才被取消：撤销预览', () => {
+    const { fire, onChange, onCommit, onCancel } = setup();
+    fire('pointerDown', 350);
+    fire('pointerMove', 250);
+    fire('pointerCancel', 250);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onCommit).not.toHaveBeenCalled();
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('两端多出来的部分也能按，算尽头那个值', () => {
+    // 轴长 400，两边各多 100，画在 400px 宽里：1px = 1.5 单位
+    const { fire, onCommit } = setup(100);
+    fire('pointerDown', 390);
+    fire('pointerUp', 390);
+    fire('pointerDown', 10);
+    fire('pointerUp', 10);
+    // 正中间 = 轴的正中间
+    fire('pointerDown', 200);
+    fire('pointerUp', 200);
+    expect(onCommit.mock.calls).toEqual([[2013], [2010], [2012]]);
   });
 
   it('手指横向拖：途中只预览，松手才提交一次', () => {
@@ -68,6 +92,26 @@ describe('TimelineScrubSurface', () => {
     const { fire, onChange } = setup();
     fire('pointerDown', 150, 'mouse');
     expect(onChange.mock.calls).toEqual([[2011]]);
+  });
+
+  it('鼠标点过之后可以接着按方向键；焦点框等按了键才画', () => {
+    const { fire } = setup();
+    const rect = screen.getByTestId('scrub');
+    fire('pointerDown', 150, 'mouse');
+    fireEvent.mouseDown(rect, { button: 0 });
+    fire('pointerUp', 150, 'mouse');
+    expect(screen.getByRole('slider')).toHaveFocus();
+    expect(rect).toHaveAttribute('stroke-width', '0');
+    fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowRight' });
+    expect(rect).toHaveAttribute('stroke-width', '1');
+  });
+
+  it('手指点不抢焦点', () => {
+    const { fire } = setup();
+    fire('pointerDown', 150);
+    fire('pointerUp', 150);
+    fireEvent.mouseDown(screen.getByTestId('scrub'), { button: 0 });
+    expect(screen.getByRole('slider')).not.toHaveFocus();
   });
 
   it('键盘一步就提交', () => {
