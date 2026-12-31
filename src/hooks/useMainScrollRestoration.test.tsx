@@ -97,6 +97,26 @@ describe('useMainScrollRestoration', () => {
     expect(main().scrollTop).toBe(0);
   });
 
+  it('切选项卡后开合手机：顶栏高度变了，跟着停到新位置；用户滚过就不动', async () => {
+    const bar = main().querySelector('header')!;
+    const setHeight = (value: number) =>
+      Object.defineProperty(bar, 'offsetHeight', { configurable: true, value });
+    const fold = async (height: number) => {
+      setHeight(height);
+      window.dispatchEvent(new Event('resize'));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    };
+    setHeight(65);
+    scrollTo(900);
+    act(() => navigate('/list?view=b', { state: BELOW_APP_BAR }));
+    await fold(45);
+    expect(main().scrollTop).toBe(45);
+    main().dispatchEvent(new Event('touchmove'));
+    scrollTo(300);
+    await fold(65);
+    expect(main().scrollTop).toBe(300);
+  });
+
   it('replace 到另一个页面也从顶部开始', () => {
     scrollTo(800);
     go('/other', true);

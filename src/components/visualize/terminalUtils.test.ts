@@ -401,6 +401,28 @@ describe('layoutTerminal', () => {
     expect(layoutTerminal(rows, 42).overflows).toBe(false);
   });
 
+  it('一件作品的年份是区间：有空位才加宽，不截断别的行的类型', () => {
+    const mixed = buildRows(
+      [
+        makeArtwork({ id: 'a', year: '2014–2015', type: 'Video' }),
+        makeArtwork({ id: 'b', year: '2017', type: 'Installation' }),
+      ],
+      [
+        makeEdition({ id: 'e1', artwork_id: 'a', status: 'in_production' }),
+        makeEdition({ id: 'e2', artwork_id: 'b' }),
+      ],
+      []
+    );
+    const second = (available: number) =>
+      mixed.map((r) => linesOf(rowCells(r), layoutTerminal(mixed, available))[1]);
+    for (const available of [45, 46, 48, 52, 61]) {
+      expect(second(available).find((l) => l.includes('2017'))).toMatch(/ Installation$/);
+    }
+    // 12 + 13 + 5 + 12，加 3 个列间距
+    expect(second(45).join('\n')).toContain(' 2014… ');
+    expect(second(52).join('\n')).toContain(' 2014–2015 ');
+  });
+
   it('年份写得很长时截断年份，不挤价格', () => {
     const long = buildRows(
       [makeArtwork({ id: 'a', year: '2015-2019 (ongoing series)', type: 'Video' })],

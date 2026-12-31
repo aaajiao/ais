@@ -10,6 +10,13 @@ const RESTORE_TIMEOUT_MS = 4000;
 const SETTLE_MS = 500;
 /** 切换吸顶选项卡时放进 navigate 的 state */
 export const BELOW_APP_BAR = { belowAppBar: true };
+/** 应用顶栏正好滚走、吸顶的选项卡正好停住的位置。电脑上没有顶栏（display: none），是 0 */
+function belowAppBarTop(el: HTMLElement): number {
+  const appBar = el.querySelector<HTMLElement>('[data-app-bar]');
+  if (!appBar) return 0;
+  // iPhone Duo 展开全屏时选项卡不贴顶，停在时间块下沿：少滚这一截，否则内容开头被它盖住
+  return appBar.offsetHeight - (parseFloat(getComputedStyle(appBar).scrollMarginBottom) || 0);
+}
 const USER_INPUT_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 
 /**
@@ -33,6 +40,8 @@ export function useMainScrollRestoration(ref: RefObject<HTMLElement | null>) {
   const activeKey = useRef(key);
   const activePath = useRef(pathname);
   const restoring = useRef(false);
+  /** 切视图后停在顶栏下面，用户还没滚动过 */
+  const parked = useRef(false);
 
   useEffect(() => {
     const el = ref.current;
@@ -41,8 +50,26 @@ export function useMainScrollRestoration(ref: RefObject<HTMLElement | null>) {
       // 恢复途中的 scroll 来自内容重排（夹取 / 锚定），不能覆盖目标位置
       if (!restoring.current) positions.current.set(activeKey.current, el.scrollTop);
     };
+    const onMove = () => {
+      parked.current = false;
+    };
+    // 开合、转屏后顶栏的高度变了，停的位置也要跟着变，否则标题被选项卡盖住
+    const onResize = () => {
+      if (!parked.current) return;
+      requestAnimationFrame(() => {
+        if (parked.current) el.scrollTop = belowAppBarTop(el);
+      });
+    };
     el.addEventListener('scroll', onScroll, { passive: true });
-    return () => el.removeEventListener('scroll', onScroll);
+    for (const type of ['wheel', 'touchmove', 'keydown']) {
+      el.addEventListener(type, onMove, { passive: true });
+    }
+    window.addEventListener('resize', onResize);
+    return () => {
+      el.removeEventListener('scroll', onScroll);
+      for (const type of ['wheel', 'touchmove', 'keydown']) el.removeEventListener(type, onMove);
+      window.removeEventListener('resize', onResize);
+    };
   }, [ref]);
 
   useLayoutEffect(() => {
@@ -60,12 +87,11 @@ export function useMainScrollRestoration(ref: RefObject<HTMLElement | null>) {
       return;
     }
 
+    parked.current = false;
     if (navigationType !== 'POP') {
-      // 手机上顶栏在 <main> 里；电脑上它是 display: none，高度为 0
-      const appBar = belowAppBar ? el.querySelector<HTMLElement>('[data-app-bar]') : null;
-      // iPhone Duo 展开全屏时选项卡不贴顶，停在时间块下沿：少滚这一截，否则内容开头被它盖住
-      const stickyTop = appBar ? parseFloat(getComputedStyle(appBar).scrollMarginBottom) || 0 : 0;
-      el.scrollTop = Math.min(el.scrollTop, (appBar?.offsetHeight ?? 0) - stickyTop);
+      const top = belowAppBar ? belowAppBarTop(el) : 0;
+      parked.current = top > 0 && el.scrollTop >= top;
+      el.scrollTop = Math.min(el.scrollTop, top);
       saved.set(key, el.scrollTop);
       return;
     }

@@ -1,4 +1,4 @@
-import { Fragment, useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useElementSize } from '@/hooks/useElementSize';
@@ -106,31 +106,36 @@ export default function TerminalView({
   const todayStr = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   // 一条记录。含汉字的格子装进固定宽度的盒子：汉字不是西文的整数倍宽，补空格会差几个像素，
-  // 后面的列就歪了
-  const renderRecord = (cells: Record<TerminalColumn, string>) =>
-    fitRecord(cells, layout).map((line, li) => (
-      <Fragment key={li}>
-        {li > 0 && '\n'}
-        {line.map(({ text, width, wide }, ci) => (
-          <Fragment key={ci}>
-            {ci > 0 && ' '.repeat(layout.gap)}
-            {wide ? (
-              <span
-                className={cn(
-                  'inline-block overflow-hidden align-top',
-                  layout.lines[li][ci].alignEnd && 'text-right'
-                )}
-                style={{ width: `calc(${width} * (1ch + ${tracking}px))` }}
-              >
-                {text}
-              </span>
-            ) : (
-              text
+  // 后面的列就歪了。其余的连成一整段文字：一格一个节点的话，上千行切换分组会慢一倍
+  const renderRecord = (cells: Record<TerminalColumn, string>) => {
+    const parts: ReactNode[] = [];
+    let run = '';
+    fitRecord(cells, layout).forEach((line, li) => {
+      if (li > 0) run += '\n';
+      line.forEach(({ text, width, wide }, ci) => {
+        if (ci > 0) run += ' '.repeat(layout.gap);
+        if (!wide) {
+          run += text;
+          return;
+        }
+        parts.push(
+          run,
+          <span
+            key={`${li}-${ci}`}
+            className={cn(
+              'inline-block overflow-hidden align-top',
+              layout.lines[li][ci].alignEnd && 'text-right'
             )}
-          </Fragment>
-        ))}
-      </Fragment>
-    ));
+            style={{ width: `calc(${width} * (1ch + ${tracking}px))` }}
+          >
+            {text}
+          </span>
+        );
+        run = '';
+      });
+    });
+    return [...parts, run];
+  };
 
   // 组标题（ASCII box-drawing）。装饰字符 aria-hidden，否则会被读成
   // "line drawings light arc down and right"

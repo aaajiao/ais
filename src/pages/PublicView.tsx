@@ -13,6 +13,7 @@ import { AlertCircle, Lock, Image as ImageIcon, ArrowLeft, FileDown } from 'luci
 import type { EditionStatus } from '@/lib/types';
 import { usePublicProfile } from '@/hooks/queries/useProfile';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { cn } from '@/lib/utils';
 
 // 公开展示项目类型
 interface PublicViewItem {
@@ -418,7 +419,15 @@ export default function PublicView() {
 
       {/* 头部 */}
       <header className="border-b border-border">
-        <div className="max-w-7xl mx-auto pl-[max(1.5rem,var(--clock-left))] pr-[max(1.5rem,var(--clock-right))] py-8">
+        <div
+          className={cn(
+            'max-w-7xl mx-auto py-8 pl-[max(1.5rem,var(--clock-left))]',
+            // 没有返回栏时它就在屏幕最上面，要让开整个时间块
+            showBackButton
+              ? 'pr-[max(1.5rem,var(--clock-right))]'
+              : 'pr-[max(1.5rem,var(--clock-row-right))] min-h-[var(--clock-bottom)]'
+          )}
+        >
           <h1 className="text-2xl md:text-3xl font-medium">{data.location.name}</h1>
           <p className="text-muted-foreground mt-2">
             {t('subtitle', { count: data.total })}

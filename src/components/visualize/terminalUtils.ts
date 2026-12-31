@@ -427,12 +427,13 @@ export function layoutTerminal(
   const a = natural.inv;
   let b = natural.status;
   const tail = Math.max(natural.price, natural.type);
-  const edition = Math.max(natural.edition, TERMINAL_HEADER.year.length);
+  // 5 = 年份是「2014–2015」这种区间、又没有空位时，至少看得清开头那一年（2014…）
+  const edition = Math.max(natural.edition, Math.min(natural.year, 5));
   const gap =
     a + b + Math.max(edition, natural.year) + tail + 2 * 3 <= limit ? 2 : 1;
-  // 年份通常 4 个字符。写成「2015-2019」这种长的，有空位才加宽，否则截断
-  const free = limit - a - b - natural.price - gap * 3;
-  const c = Math.max(edition, Math.min(natural.year, free));
+  // 一件作品的年份写得长，不能让所有行的类型跟着被截断：类型放得下之后还有空位才加宽
+  const room = limit - a - b - tail - gap * 3;
+  const c = Math.max(edition, Math.min(natural.year, room));
   // 屏幕宽一些时，多出来的先给位置，直到最长的也不用截断；再多才留在价格左边
   const spare = limit - a - b - c - tail - gap * 3;
   b += Math.max(0, Math.min(spare, natural.location - a - gap - b));
