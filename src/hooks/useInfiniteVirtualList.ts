@@ -1,4 +1,4 @@
-import { useMemo, useEffect, useLayoutEffect, useCallback, useState } from 'react';
+import { useMemo, useEffect, useLayoutEffect, useCallback, useRef, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useVirtualizer, type VirtualItem } from '@tanstack/react-virtual';
 import { useHistoryRecord } from '@/hooks/useHistoryState';
@@ -48,6 +48,7 @@ export interface UseInfiniteVirtualListReturn<T> {
   rowOffset: number;
 
   // Actions
+  /** 电脑上把列表滚回顶部。手机上不动：`<main>` 归 useMainScrollRestoration 管 */
   scrollToTop: () => void;
   fetchNextPage: () => void;
   refetch: () => void;
@@ -186,10 +187,32 @@ export function useInfiniteVirtualList<T>({
     [saveSizes, virtualizer]
   );
 
+  // 跨过 1024px（iPad 转屏、拉窄窗口）时滚动容器会换，把最上面那一行带过去
+  const topRow = useRef<string | null>(null);
+  const previousScroller = useRef(scroller);
+  useEffect(() => {
+    const switched = previousScroller.current && scroller && previousScroller.current !== scroller;
+    previousScroller.current = scroller;
+    const index = switched
+      ? flattenedItems.findIndex((item) => item.key === topRow.current)
+      : -1;
+    if (index < 0) return;
+    // 等 rowOffset 量好
+    const frame = requestAnimationFrame(() =>
+      virtualizer.scrollToIndex(index, { align: 'start' })
+    );
+    return () => cancelAnimationFrame(frame);
+    // 只在换容器时跑；列表内容变化不该动滚动位置
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scroller]);
+
   // Infinite scroll detection
   const handleScroll = useCallback(() => {
     const virtualItems = virtualizer.getVirtualItems();
     const lastItem = virtualItems[virtualItems.length - 1];
+    const top = scroller?.scrollTop ?? 0;
+    const first = top > rowOffset ? virtualItems.find((item) => item.end > top) : undefined;
+    topRow.current = first ? String(first.key) : null;
 
     if (
       lastItem &&
@@ -200,6 +223,8 @@ export function useInfiniteVirtualList<T>({
       fetchNextPage();
     }
   }, [
+    scroller,
+    rowOffset,
     virtualizer,
     flattenedItems.length,
     hasNextPage,
@@ -222,7 +247,9 @@ export function useInfiniteVirtualList<T>({
     handleScroll();
   }, [virtualItems, handleScroll]);
 
-  const scrollToTop = useCallback(() => scroller?.scrollTo(0, 0), [scroller]);
+  const scrollToTop = useCallback(() => {
+    if (!isCompact) list?.scrollTo(0, 0);
+  }, [isCompact, list]);
 
   return {
     items,

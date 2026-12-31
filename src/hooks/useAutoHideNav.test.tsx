@@ -94,6 +94,32 @@ describe('useAutoHideNav', () => {
     expect(hidden()).toBe(false);
   });
 
+  it('内容变短、再也滚不动时放回来，不管是谁带来的滚动', () => {
+    swipeTo(100, 1000);
+    expect(hidden()).toBe(true);
+    vi.advanceTimersByTime(300);
+    // 筛选后只剩几条：浏览器把位置夹到新的末尾，只发一次 scroll
+    Object.defineProperty(main(), 'scrollHeight', { configurable: true, value: 700 });
+    scrollTo(100);
+    expect(hidden()).toBe(false);
+  });
+
+  it('程序滚回顶部（点当前选项卡、Home 键）也放回来', () => {
+    swipeTo(100, 1000);
+    vi.advanceTimersByTime(300);
+    scrollTo(0);
+    expect(hidden()).toBe(false);
+  });
+
+  it('点返回时手指动了一下：恢复位置的滚动不算手指滚的', () => {
+    swipeTo(100, 1000);
+    go('/detail');
+    fireEvent.touchMove(main());
+    act(() => navigate(-1));
+    scrollTo(1000);
+    expect(hidden()).toBe(false);
+  });
+
   it('换页放回来；只改查询参数的 replace 不动', () => {
     swipeTo(100, 400);
     go('/list?t=2019', true);

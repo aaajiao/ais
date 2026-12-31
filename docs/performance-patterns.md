@@ -12,9 +12,12 @@
 
 ### 关键要求
 
-- 容器必须有明确高度（如 `h-[calc(100dvh-80px)]`）
+- 滚动容器：手机上是 `<main>`（标题、筛选、搜索跟着滚走），电脑上是列表自己，必须有明确高度（`lg:h-[calc(100dvh-var(--spacing-chrome-desktop))]`）。hook 自己判断，页面只挂 `listRef`
 - 内部容器使用 `virtualizer.getTotalSize()` 设置高度
-- 项目使用 `transform: translateY()` 绝对定位
+- 项目使用 `transform: translateY()` 绝对定位，位置是 `row.start - rowOffset`：`start` 从滚动容器顶部算起，手机上要扣掉列表上面那一段
+- 换筛选后回到顶部用 hook 返回的 `scrollToTop`，不要直接找 DOM。手机上它什么也不做：`<main>` 的位置归 `useMainScrollRestoration` 管
+- 跨过 1024px（iPad 转屏、拉窄窗口）时滚动容器会换，hook 把最上面那一行带到新容器里
+- 量过的行高按历史记录存着（`useHistoryRecord`），返回时总高度一开始就对，滚动位置才能落回原来那一行
 
 ### 关键文件
 

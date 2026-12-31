@@ -49,4 +49,26 @@ describe('useHistoryState / useHistoryRecord', () => {
     expect(screen.getByText('n=0')).toBeInTheDocument();
     expect(screen.getByText('cam=-')).toBeInTheDocument();
   });
+
+  it('同一页面的两条记录各有各的值：组件没卸载，返回也要换回去', () => {
+    render(
+      <MemoryRouter initialEntries={['/list?case=two']}>
+        <Nav />
+        <Routes>
+          <Route path="/list" element={<List />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    const button = () => screen.getByText(/^n=/);
+    const before = button().textContent;
+    act(() => navigate('/list?status=sold'));
+    expect(button().textContent).toBe(before); // 换筛选不丢搜索词
+    fireEvent.click(button());
+    const after = button().textContent;
+    expect(after).not.toBe(before);
+    act(() => navigate(-1));
+    expect(button().textContent).toBe(before);
+    act(() => navigate(1));
+    expect(button().textContent).toBe(after);
+  });
 });

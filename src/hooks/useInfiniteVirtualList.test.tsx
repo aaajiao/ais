@@ -1,6 +1,6 @@
 /** 滚动容器：手机上是 <main>（标题和筛选跟着滚走），电脑上是列表自己 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { renderWithClient } from '@/test/test-utils';
@@ -8,9 +8,10 @@ import { mockViewport } from '@/test/viewport';
 import { useInfiniteVirtualList } from './useInfiniteVirtualList';
 
 const ROWS = Array.from({ length: 40 }, (_, i) => ({ id: `row-${i}` }));
-/** 列表顶部离 <main> 内容顶部 230px，<main> 已经滚了 30px */
+/** 列表顶部离 <main> 内容顶部 230px */
 const LIST_TOP = 230;
-const SCROLLED = 30;
+/** 滚动容器已经滚了多远 */
+let scrolled = 30;
 
 let scrollToTop = () => {};
 function List() {
@@ -53,6 +54,7 @@ describe('useInfiniteVirtualList 的滚动容器', () => {
   const scrollTo = vi.fn();
   beforeEach(() => {
     scrollTo.mockReset();
+    scrolled = 30;
     vi.spyOn(Element.prototype, 'scrollTo').mockImplementation(function (
       this: Element,
       ...args: unknown[]
@@ -60,14 +62,15 @@ describe('useInfiniteVirtualList 的滚动容器', () => {
       scrollTo(this.tagName, ...args);
     });
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(5000);
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(380);
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: Element
     ) {
-      const top = this.getAttribute('data-testid') === 'list' ? LIST_TOP - SCROLLED : 0;
+      const top = this.getAttribute('data-testid') === 'list' ? LIST_TOP - scrolled : 0;
       return { top, left: 0, right: 380, bottom: top + 600, width: 380, height: 600 } as DOMRect;
     });
-    vi.spyOn(Element.prototype, 'scrollTop', 'get').mockReturnValue(SCROLLED);
+    vi.spyOn(Element.prototype, 'scrollTop', 'get').mockImplementation(() => scrolled);
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -78,8 +81,32 @@ describe('useInfiniteVirtualList 的滚动容器', () => {
     await waitFor(() => expect(first.dataset.raw).toBe(String(LIST_TOP)));
     expect(first.dataset.start).toBe('0');
     expect(screen.getByText('row-1').dataset.start).toBe('100');
+    // <main> 的位置归 useMainScrollRestoration 管，列表不能动它
+    scrollTo.mockClear();
     scrollToTop();
-    expect(scrollTo).toHaveBeenLastCalledWith('MAIN', 0, 0);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('跨过 1024px 换滚动容器：最上面那一行带过去', async () => {
+    let wide = false;
+    const listeners = new Set<() => void>();
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      () =>
+        ({
+          matches: wide,
+          addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+          removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+        }) as unknown as MediaQueryList
+    );
+    scrolled = LIST_TOP + 350; // 第 4 行（row-3）露出下半截
+    await show();
+    await waitFor(() => expect(screen.getByText('row-3').dataset.start).toBe('300'));
+    scrolled = 0; // 新容器从头开始
+    wide = true;
+    act(() => listeners.forEach((listener) => listener()));
+    await waitFor(() =>
+      expect(scrollTo).toHaveBeenLastCalledWith('DIV', expect.objectContaining({ top: 300 }))
+    );
   });
 
   it('电脑：列表自己滚', async () => {

@@ -12,6 +12,7 @@ import ChatSidebar from './ChatSidebar';
 import { useProfile } from '@/hooks/queries/useProfile';
 import { useAutoHideNav } from '@/hooks/useAutoHideNav';
 import { useMainScrollRestoration } from '@/hooks/useMainScrollRestoration';
+import { prefersReducedMotion } from '@/lib/prefersReducedMotion';
 
 /** 手机底部导航。`end` 的那一项只在完全匹配时算当前页 */
 const MOBILE_TABS = [
@@ -88,7 +89,7 @@ export default function Layout() {
     const main = mainRef.current;
     if (location.pathname !== to || !main || main.scrollTop <= 0) return;
     e.preventDefault();
-    main.scrollTo({ top: 0, behavior: 'smooth' });
+    main.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   };
 
   const isChatPage = location.pathname === '/chat';
@@ -240,7 +241,7 @@ export default function Layout() {
           <div>
             {/* 移动端顶部工具栏 (iPhone + iPad 竖屏)。放在滚动区里，往下滑就跟内容一起走 */}
             {!isChatPage && (
-              <header className="lg:hidden flex items-center justify-between px-4 h-[var(--spacing-header-mobile)] shrink-0 border-b border-border">
+              <header data-app-bar className="lg:hidden flex items-center justify-between px-4 h-[var(--spacing-header-mobile)] shrink-0 border-b border-border">
                 <h1 className="text-lg font-bold tracking-tight">{t('appTitle', { artistName })}</h1>
                 <div className="flex items-center gap-2">
                   <LanguageSwitcher />

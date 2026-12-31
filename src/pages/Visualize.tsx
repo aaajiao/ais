@@ -5,6 +5,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { Loader2, RefreshCw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
+import { BELOW_APP_BAR } from '@/hooks/useMainScrollRestoration';
 import { useVisualizationData } from '@/hooks/queries/useVisualizationData';
 import { useVisualizationSelection } from '@/hooks/useVisualizationSelection';
 import StrataView from '@/components/visualize/StrataView';
@@ -59,7 +60,7 @@ export default function Visualize() {
     // 切 view 时重置 time scrubber（Strata 用 year，Markets 用 date，
     // 复用同一个 `t` 参数语义不同；重置 = max 是最简单且无歧义的选择）
     next.delete('t');
-    setSearchParams(next, { replace: false });
+    setSearchParams(next, { state: BELOW_APP_BAR });
   };
 
   const tabs = useMemo(

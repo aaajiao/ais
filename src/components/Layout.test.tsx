@@ -51,6 +51,25 @@ describe('Layout（手机）', () => {
     expect(main().querySelector('header')).toBeNull();
   });
 
+  it('往下滑时底部导航收起，往上滑回来', () => {
+    show('/artworks');
+    Object.defineProperty(main(), 'scrollHeight', { configurable: true, value: 3000 });
+    Object.defineProperty(main(), 'clientHeight', { configurable: true, value: 600 });
+    const root = main().closest<HTMLElement>('[data-nav]') ?? bar().parentElement!;
+    const swipeTo = (y: number) => {
+      fireEvent.touchMove(main());
+      main().scrollTop = y;
+      fireEvent.scroll(main());
+    };
+    swipeTo(100);
+    swipeTo(400);
+    expect(root.dataset.nav).toBe('hidden');
+    // 样式靠这个变体（src/index.css），少了它状态变了导航也不动
+    expect(bar().className).toContain('nav-hidden:translate-y-full');
+    swipeTo(350);
+    expect(root.dataset.nav).toBeUndefined();
+  });
+
   it('点当前页：没在顶部时先回顶部，在顶部时照常导航', () => {
     show('/visualize?view=diaspora');
     const tab = within(bar()).getByText('可视化');
@@ -61,6 +80,21 @@ describe('Layout（手机）', () => {
     main().scrollTop = 0;
     fireEvent.click(tab);
     expect(where()).toBe('/visualize');
+  });
+
+  it('系统设了「减弱动态效果」时，回顶部不带动画', () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: query.includes('reduced-motion'),
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList
+    );
+    show('/artworks');
+    main().scrollTop = 500;
+    fireEvent.click(within(bar()).getByText('作品'));
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
   });
 
   it('点别的页直接过去，不管滚到哪里', () => {

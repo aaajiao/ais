@@ -16,6 +16,7 @@ import {
   useEditionStatusCounts,
   type EditionWithDetails,
 } from '@/hooks/queries/useEditions';
+import { useHistoryState } from '@/hooks/useHistoryState';
 import { useInfiniteVirtualList } from '@/hooks/useInfiniteVirtualList';
 
 type FilterStatus =
@@ -45,16 +46,16 @@ export default function Editions() {
   const { t: tStatus } = useTranslation('status');
   useDocumentTitle(t('nav:editions'));
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialFilter =
-    (searchParams.get('status') as FilterStatus) || 'all';
+  // 只有 URL 这一份：返回时 chip 和列表一起变回去
+  const filter = (searchParams.get('status') as FilterStatus) || 'all';
   const locationIdParam = searchParams.get('locationId');
   // ?buyerName= 跳转入口：Diaspora named_private pin "查看全部" 跳过来时按 buyer
   // 模糊匹配。跟 locationId 同模式（URL 单值参数 + active chip + 清除按钮）。
   const buyerNameParam = searchParams.get('buyerName');
 
-  const [filter, setFilter] = useState<FilterStatus>(initialFilter);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+  // 跟着历史记录走：返回时滚动位置会恢复，列表内容也得还是那一份
+  const [searchQuery, setSearchQuery] = useHistoryState('search', '');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(searchQuery);
 
   // Status counts for filter tabs
   const { data: statusCounts } = useEditionStatusCounts();
@@ -111,7 +112,6 @@ export default function Editions() {
   // Handle filter change —— 保留 locationId 等其他参数，仅更新 status
   const handleFilterChange = useCallback(
     (newFilter: FilterStatus) => {
-      setFilter(newFilter);
       const next = new URLSearchParams(searchParams);
       if (newFilter !== 'all') {
         next.set('status', newFilter);
@@ -122,7 +122,7 @@ export default function Editions() {
       // Reset scroll position
       scrollToTop();
     },
-    [setFilter, searchParams, setSearchParams, scrollToTop]
+    [searchParams, setSearchParams, scrollToTop]
   );
 
   // 清除位置筛选 —— 保留 status / search 其他参数

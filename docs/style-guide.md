@@ -451,6 +451,24 @@ import { Trash2, Pencil, X } from 'lucide-react';
 
 页面内容使用 `pb-[var(--spacing-page-bottom)]` 自动计算：导航栏 + safe-area + 操作栏高度
 
+### 手机上的上下导航（往下滑收起）
+
+小屏上顶栏、底部导航和页面操作栏加起来能占掉三成高度，所以 < 1024px 时：
+
+| 元素 | 往下滑 | 怎么回来 |
+|------|--------|----------|
+| 顶栏（应用名、语言、明暗） | 在 `<main>` 里，跟内容一起滚走 | 回到页面顶部。对话页没有顶栏 |
+| 底部导航、页面操作栏 | 滑过 24px 收起 | 往上滑 12px、快到底、换页、转屏、内容变短，或键盘焦点进到里面 |
+
+- 逻辑在 `src/hooks/useAutoHideNav.ts`，状态是 Layout 根节点上的 `data-nav="hidden"`，**不进 React state**，收放时页面不重新渲染。样式写 Tailwind 变体 `nav-hidden:`（`src/index.css`，只在 < 1024px 生效）。
+- 新的贴底元素要跟着收：加 `data-nav-bar` 和 `nav-hidden:translate-y-[calc(100%+var(--spacing-nav-bottom))]`，参考 `ArtworkDetail.tsx` 的操作栏。
+- **收起只认手指和滚轮带来的滚动**。返回时恢复位置、选中后把元素滚出来、内容变高都是程序滚动，不能让导航自己跳走。
+- **放回来不挑来源**。筛选后只剩几条、退出编辑后页面变短时，页面可能再也滚不动；这时导航还收着，就没有办法把它叫回来了。
+- `<main>` 的底部 padding 不随收放变化，否则内容会跳。
+- 点底部导航里的当前页：没在顶部时先回到顶部，已经在顶部才照常导航。
+- 吸顶的选项卡（可视化）切换时，`navigate` 带上 `BELOW_APP_BAR`：新内容停在顶栏下面。回到最顶上的话选项卡会往下掉一个顶栏的高度，连点第二下就点到语言和明暗按钮了。
+- 手机上 `<main>` 必须只有一个子元素：`useMainScrollRestoration` 靠它的高度变化判断内容长好了没有。
+
 **对话框按钮**（无需响应式宽度）：
 ```tsx
 <div className="flex gap-3 justify-end">
@@ -663,5 +681,5 @@ src/
 8. **无障碍** - IconButton 必须提供 `label`，ToggleChip 使用 `role="option"`
 9. **按钮位置** - Cancel 在左，Primary 在右（Apple HIG 规范）
 10. **移动端底部导航** - 使用 `var(--spacing-nav-bottom)` 定位页面固定元素，自动适配 safe-area
-11. **虚拟滚动列表** - 使用 `h-[calc(100dvh-var(--spacing-chrome-mobile))] lg:h-[calc(100dvh-var(--spacing-chrome-desktop))]` 自动适配 safe-area
+11. **虚拟滚动列表** - 手机上跟着 `<main>` 滚（标题、筛选、搜索一起滚走），电脑上自己滚：`lg:h-[calc(100dvh-var(--spacing-chrome-desktop))]`。见 `useInfiniteVirtualList`
 12. **响应式断点** - 以 `lg` (1024px) 为核心断点区分移动端/桌面端

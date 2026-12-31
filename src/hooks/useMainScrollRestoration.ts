@@ -8,6 +8,8 @@ const RESTORE_TIMEOUT_MS = 4000;
  * 内容变高时 Chrome 的滚动锚定会把位置带走，要重新放回去。
  */
 const SETTLE_MS = 500;
+/** 切换吸顶选项卡时放进 navigate 的 state */
+export const BELOW_APP_BAR = { belowAppBar: true };
 const USER_INPUT_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 
 /**
@@ -16,14 +18,16 @@ const USER_INPUT_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as c
  * 滚动容器是 `<main>` 而不是 window，浏览器自带的滚动恢复管不到；App 用
  * BrowserRouter，react-router 的 `<ScrollRestoration>` 也用不了。规则跟浏览器一致：
  *
- * - PUSH（点进新页面 / 切视图）、REPLACE 到另一个页面 → 回到顶部
+ * - PUSH（点进新页面 / 切视图）、REPLACE 到另一个页面 → 回到顶部。带着
+ *   `BELOW_APP_BAR` 的例外：停在应用顶栏下面，吸顶的选项卡才不会从手指下面掉下去
  * - POP（返回 / 前进）→ 恢复离开时的位置；内容异步长出来时等它够高再恢复
  * - REPLACE 但还在同一页（只改查询参数）→ 不动
  *
  * 用户一旦开始滚动 / 触摸，立即放弃恢复，不跟手抢。
  */
 export function useMainScrollRestoration(ref: RefObject<HTMLElement | null>) {
-  const { key, pathname } = useLocation();
+  const { key, pathname, state } = useLocation();
+  const belowAppBar = (state as typeof BELOW_APP_BAR | null)?.belowAppBar === true;
   const navigationType = useNavigationType();
   const positions = useRef(new Map<string, number>());
   const activeKey = useRef(key);
@@ -57,8 +61,12 @@ export function useMainScrollRestoration(ref: RefObject<HTMLElement | null>) {
     }
 
     if (navigationType !== 'POP') {
-      el.scrollTop = 0;
-      saved.set(key, 0);
+      // 手机上顶栏在 <main> 里；电脑上它是 display: none，高度为 0
+      const appBar = belowAppBar
+        ? (el.querySelector<HTMLElement>('[data-app-bar]')?.offsetHeight ?? 0)
+        : 0;
+      el.scrollTop = Math.min(el.scrollTop, appBar);
+      saved.set(key, el.scrollTop);
       return;
     }
 
@@ -93,5 +101,5 @@ export function useMainScrollRestoration(ref: RefObject<HTMLElement | null>) {
       el.addEventListener(type, stop, { passive: true });
     }
     return stop;
-  }, [key, pathname, navigationType, ref]);
+  }, [key, pathname, navigationType, belowAppBar, ref]);
 }
