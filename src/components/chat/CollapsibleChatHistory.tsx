@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { UIMessage } from 'ai';
 import MessageBubble from './MessageBubble';
-import { groupMessagesByDate, getTodayDateKey, type MessageGroup } from '@/lib/chatUtils';
+import { formatDateLabel, groupMessagesByDate, getTodayDateKey, type MessageGroup } from '@/lib/chatUtils';
 import type { ConfirmCardData } from './EditableConfirmCard';
 import { Button } from '@/components/ui/button';
 import { MessageSquare, ChevronDown, ChevronRight } from 'lucide-react';
@@ -105,7 +105,8 @@ export default function CollapsibleChatHistory({
       {/* 工具栏 */}
       <div className="pl-[max(1rem,var(--clock-left))] pr-[max(1rem,var(--clock-right))] py-2 border-b border-border flex items-center justify-between text-xs flex-shrink-0">
         <span className="text-muted-foreground">
-          {t('chatHistory.dateCount', { dates: messageGroups.length, messages: messages.length })}
+          {t('chatHistory.dateCount', { count: messageGroups.length })} ·{' '}
+          {t('chatHistory.messageCount', { count: messages.length })}
         </span>
         <div className="flex gap-2">
           <Button
@@ -128,8 +129,9 @@ export default function CollapsibleChatHistory({
 
       {/* 虚拟滚动容器 */}
       <div ref={parentRef} className="flex-1 overflow-y-auto">
-        {/* iPhone Duo 全屏：第一条消息从系统时间块下面开始，往上滑就让出来 */}
-        <div aria-hidden="true" className="h-[max(0px,calc(var(--clock-bottom)-5.25rem))]" />
+        {/* iPhone Duo 全屏：第一条消息从系统时间块下面开始，往上滑就让出来。
+            上面两行工具栏加第一个日期标题高 135px（矮横屏 127px），日期标题自己让开右边 */}
+        <div aria-hidden="true" className="h-[max(0px,calc(var(--clock-bottom)-8.4375rem))]" />
         <div
           style={{
             height: `${virtualizer.getTotalSize()}px`,
@@ -201,17 +203,17 @@ function DateGroupHeader({
   isExpanded: boolean;
   onToggle: () => void;
 }) {
-  const { t } = useTranslation('common');
+  const { t, i18n } = useTranslation('common');
   return (
     <button
       onClick={onToggle}
-      className="w-full flex items-center justify-between px-4 py-3 bg-muted/30 hover:bg-muted/50 transition-colors border-b border-border"
+      className="w-full flex items-center justify-between pl-[max(1rem,var(--clock-left))] pr-[max(1rem,var(--clock-right))] py-3 bg-muted/30 hover:bg-muted/50 transition-colors border-b border-border"
     >
       <div className="flex items-center gap-2">
         <span className="text-muted-foreground">
           {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
         </span>
-        <span className="font-medium text-sm">{group.displayDate}</span>
+        <span className="font-medium text-sm">{formatDateLabel(new Date(group.date), t, i18n.language)}</span>
       </div>
       <span className="text-xs text-muted-foreground">
         {t('chatHistory.messageCount', { count: group.messages.length })}

@@ -29,6 +29,7 @@
 }
 /* 对话框的遮罩：四周 1rem，再让开时间块和 Home 条 */
 @utility modal-pad {
+  margin-top: calc(-1 * var(--fixed-shift));
   padding: calc(1rem + var(--safe-area-top)) calc(1rem + max(var(--safe-area-right), var(--clock-right)))
     calc(1rem + var(--safe-area-bottom)) calc(1rem + max(var(--safe-area-left), var(--clock-left)));
 }
@@ -123,6 +124,11 @@
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
   --safe-area-left: env(safe-area-inset-left, 0px);
   --safe-area-right: env(safe-area-inset-right, 0px);
+
+  /* 整个页面的高度。不要直接写 100dvh：iPhone Duo 上它会比屏幕短一截，见下面的 html.duo-app */
+  --screen-height: 100dvh;
+  /* fixed 元素的 top: 0 离屏幕顶多远。只有 iPhone Duo 会不是 0，由 public/duo-fullscreen.js 写 */
+  --fixed-shift: 0px;
 
   /* iPhone Duo 全屏时才有值，见下面的 html.duo-fullscreen */
   --clock-left: 0px;
@@ -220,33 +226,60 @@ html, body {
   height: var(--root-height, 100%);
 }
 
-/* 主屏幕 app 用透明状态栏时，iOS 一开始给的视口会短一个状态栏的高度（Duo 展开竖放短 82px），
-   屏幕最下面空出一条。根元素写 100vh，系统会把视口补到整块屏，h-dvh 和 fixed 元素跟着变长
-   （真机：869 → 951）。只能写在根元素上：直接把里面的元素写成 100lvh，超出视口的部分画不出来。
+/* 主屏幕 app 铺满整块屏时（duo-app 由 public/duo-fullscreen.js 加），iOS 给的视口经常短 82px（一个状态栏
+   的高度）：刚打开时短，展开着切到别的 app 再回来也短，而且一直短到合上为止（WebKit bug 313800）。
+   - 刚打开：根元素写 100vh，系统会把视口补到整块屏（真机：869 → 951）
+   - 切回来：100dvh 还是 869，100vh 是 951，inset 报成 0，整页还可能被往下推 82px，上面空出一条。
+     所以高度一律用 --screen-height，推下去的那一截由 duo-fullscreen.js 拉回来
+   铺满时页面的宽和高只有下面四种，两个方向都写死一个下限，不全靠 100vh。
    只给 Duo：普通 iPhone 用默认状态栏，那里的 100vh 比页面高一截（WebKit bug 316008） */
 html.duo-app {
-  --root-height: 100vh;
+  --screen-height: 100vh;
+  --root-height: var(--screen-height);
+  /* 整页能动 82px 的时候，手指在页面里拉到头不能把它带走 */
+  overscroll-behavior-y: none;
+
+  & main {
+    overscroll-behavior-y: contain;
+  }
 }
 
-/* 系统会把时间块那一边的 inset 报成 0（真机：展开竖放，页面 669×951，上面应为 82 却是 0，语言和明暗
-   按钮被挡住）。铺满整块屏时页面的尺寸只有下面几种，按尺寸补上，不全靠 env()。
-   没铺满时（旧图标、默认设置）是 382 / 594 / 867 宽或 869 高，系统自己留了边，不能补 */
-/* 展开竖放 */
-@media (width: 669px) and (min-height: 900px) {
+/* 展开竖放：时间块横在右上角，inset 应该是上 82，切回来以后是 0 */
+@media (width: 669px) {
   html.duo-app {
+    --screen-height: max(100vh, 951px);
     --safe-area-top: max(env(safe-area-inset-top, 0px), 82px);
   }
 }
-/* 外屏竖放、外屏横放、展开横放：时间块在侧边。外屏竖放在右边（真机量过） */
+/* 外屏竖放、外屏横放、展开横放：时间块竖在侧边，上面不用让。
+   外屏竖放、展开横放在右边（真机量过，inset 右 84） */
 @media (width: 466px), (width: 678px), (width: 951px) {
   html.duo-app {
+    --safe-area-top: max(0px, calc(env(safe-area-inset-top, 0px) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
     --clock-right: max(env(safe-area-inset-right, 0px), calc(84px - env(safe-area-inset-left, 0px) - env(safe-area-inset-top, 0px)));
   }
 }
-/* 横放时在哪边要看往哪边转，没有真机量过。哪边都报 0 就两边都让开 */
+@media (width: 466px) {
+  html.duo-app {
+    --screen-height: max(100vh, 678px);
+  }
+}
+/* 横放时在哪边要看往哪边转，只见过右边。哪边都报 0 就两边都让开 */
 @media (width: 678px), (width: 951px) {
   html.duo-app {
     --clock-left: max(env(safe-area-inset-left, 0px), calc(84px - env(safe-area-inset-right, 0px) - env(safe-area-inset-top, 0px)));
+  }
+}
+@media (width: 678px) {
+  html.duo-app {
+    --screen-height: max(100vh, 466px);
+  }
+}
+/* 展开横放的时间块比外屏的短（外屏那条上半截是摄像头）：到 105px，有定位箭头时到 115px */
+@media (width: 951px) {
+  html.duo-app {
+    --screen-height: max(100vh, 669px);
+    --clock-bottom: min(calc((var(--clock-right) + var(--clock-left)) * 3), 7.5rem);
   }
 }
 
@@ -459,7 +492,7 @@ h1, h2, h3, .font-display {
      屏幕减去底部两条栏，再减去图上面的顶栏、返回那一行和卡片内边距（或者 Duo 的时间块） */
   --spacing-picture-room: max(
     9rem,
-    calc(100dvh - var(--spacing-nav-bottom) - var(--spacing-page-actions) - max(var(--spacing-header-mobile) + 6.75rem, var(--clock-bottom) + 2.125rem))
+    calc(var(--screen-height) - var(--spacing-nav-bottom) - var(--spacing-page-actions) - max(var(--spacing-header-mobile) + 6.75rem, var(--clock-bottom) + 2.125rem))
   );
   /* 移动端头部高度（顶部工具栏），<header> 直接用它做高度。
      展开竖放全屏时和系统的时间块同一行，至少跟它一样高 */

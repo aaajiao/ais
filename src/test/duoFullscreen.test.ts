@@ -72,6 +72,108 @@ describe('duo-fullscreen.js', () => {
     expect(document.documentElement.className).toBe('');
   });
 
+  describe('铺满整块屏', () => {
+    const root = document.documentElement;
+    const box = (top: number, bottom: number) => ({ top, bottom }) as DOMRect;
+    /** 屏幕高 screen，系统给的视口高 viewport；页面跟屏幕一样高，已经滚到 scrollY */
+    function open(width: number, screen: number, viewport: number, scrollY = 0) {
+      const page = { scrollY };
+      vi.stubGlobal('innerWidth', width);
+      vi.stubGlobal('innerHeight', viewport);
+      vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { height: viewport }));
+      vi.stubGlobal('scrollBy', ({ top }: { top: number }) => {
+        page.scrollY = Math.min(screen - viewport, Math.max(0, page.scrollY + top));
+      });
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        if (this === root) return box(-page.scrollY, screen - page.scrollY);
+        return this.style.bottom ? box(viewport, viewport) : box(0, 0);
+      });
+      run(466, 678);
+      return page;
+    }
+    const shift = () => root.style.getPropertyValue('--fixed-shift');
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      localStorage.clear();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      root.removeAttribute('style');
+      document.body.innerHTML = '';
+      localStorage.clear();
+    });
+
+    it('展开横放，视口短 82px、页面被往下推：拉回屏幕顶', () => {
+      const page = open(951, 669, 587);
+      vi.advanceTimersByTime(1000);
+      expect(page.scrollY).toBe(82);
+      expect(shift()).toBe('82px');
+    });
+
+    it('系统不让动：页面改成跟短了的视口一样高，换了尺寸再试', () => {
+      const page = open(951, 669, 587);
+      vi.stubGlobal('scrollBy', () => {});
+      vi.advanceTimersByTime(2000);
+      expect(root.style.getPropertyValue('--screen-height')).toBe('100dvh');
+      vi.stubGlobal('scrollBy', () => (page.scrollY = 82));
+      window.dispatchEvent(new Event('resize'));
+      expect(root.style.getPropertyValue('--screen-height')).toBe('');
+      expect(page.scrollY).toBe(82);
+      vi.advanceTimersByTime(2000);
+      expect(root.style.getPropertyValue('--screen-height')).toBe('');
+    });
+
+    it('手指带着页面动的时候不抢，松手再拉回来', () => {
+      const page = open(951, 669, 587, 82);
+      vi.advanceTimersByTime(1000);
+      document.dispatchEvent(new Event('touchstart'));
+      page.scrollY = 73;
+      window.dispatchEvent(new Event('scroll'));
+      expect(page.scrollY).toBe(73);
+      document.dispatchEvent(Object.assign(new Event('touchend'), { touches: [] }));
+      expect(page.scrollY).toBe(82);
+    });
+
+    it('视口正常：一点都不动', () => {
+      const page = open(669, 951, 951);
+      vi.advanceTimersByTime(1000);
+      expect(page.scrollY).toBe(0);
+      expect(shift()).toBe('0px');
+    });
+
+    it('键盘开着：不动，收起来再对齐', () => {
+      const page = open(951, 669, 587);
+      Object.assign(window.visualViewport!, { height: 300 });
+      vi.advanceTimersByTime(1000);
+      expect(page.scrollY).toBe(0);
+      Object.assign(window.visualViewport!, { height: 587 });
+      window.visualViewport!.dispatchEvent(new Event('resize'));
+      expect(page.scrollY).toBe(82);
+    });
+
+    it('画廊的公开页整页滚动：不动它的位置', () => {
+      root.classList.add('scrollable-page');
+      const page = open(951, 669, 587);
+      vi.advanceTimersByTime(1000);
+      expect(page.scrollY).toBe(0);
+      expect(shift()).toBe('0px');
+    });
+
+    it('更新以前添加的图标：系统自己留了一条，不加 duo-app；展开以后分不出来，按外屏见到的算', () => {
+      open(382, 678, 678);
+      expect(root.className).toBe('duo-fullscreen');
+      vi.stubGlobal('innerWidth', 669);
+      window.dispatchEvent(new Event('resize'));
+      expect(root.className).toBe('duo-fullscreen');
+      vi.stubGlobal('innerWidth', 466);
+      window.dispatchEvent(new Event('resize'));
+      vi.stubGlobal('innerWidth', 669);
+      window.dispatchEvent(new Event('resize'));
+      expect(root.className).toBe('duo-fullscreen duo-app');
+    });
+  });
+
   it('index.html 引用了它', () => {
     expect(html).toContain('<script src="/duo-fullscreen.js"></script>');
   });

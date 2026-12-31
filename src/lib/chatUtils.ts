@@ -1,11 +1,11 @@
 import type { UIMessage } from 'ai';
+import type { TFunction } from 'i18next';
 
 /**
  * 消息分组结构
  */
 export interface MessageGroup {
   date: string;           // 'YYYY-MM-DD'
-  displayDate: string;    // '今天' | '昨天' | '1月20日'
   messages: UIMessage[];
 }
 
@@ -28,7 +28,6 @@ export function groupMessagesByDate(messages: UIMessage[]): MessageGroup[] {
   if (messages.length === 0) return [];
 
   const groups = new Map<string, UIMessage[]>();
-  const now = new Date();
 
   messages.forEach((msg, index) => {
     // 使用消息元数据中的时间戳，或根据索引估算
@@ -49,32 +48,36 @@ export function groupMessagesByDate(messages: UIMessage[]): MessageGroup[] {
     .sort(([a], [b]) => b.localeCompare(a))
     .map(([date, msgs]) => ({
       date,
-      displayDate: formatDateLabel(new Date(date), now),
       messages: msgs,
     }));
 }
 
 /**
- * 格式化日期显示
- * 参考 HistoryTimeline 的 formatRelativeTime
+ * 格式化日期显示：今天 / 昨天 / 3天前 / 1月20日，跟着界面语言
+ * @param t `common` 命名空间的翻译函数
  */
-export function formatDateLabel(date: Date, now: Date = new Date()): string {
+export function formatDateLabel(
+  date: Date,
+  t: TFunction<'common'>,
+  language: string,
+  now: Date = new Date()
+): string {
   // 使用本地日期比较，避免时区问题
   const dateStr = date.toLocaleDateString('zh-CN');
   const nowStr = now.toLocaleDateString('zh-CN');
 
-  if (dateStr === nowStr) return '今天';
+  if (dateStr === nowStr) return t('today');
 
   const yesterday = new Date(now);
   yesterday.setDate(yesterday.getDate() - 1);
   if (date.toLocaleDateString('zh-CN') === yesterday.toLocaleDateString('zh-CN')) {
-    return '昨天';
+    return t('yesterday');
   }
 
   const diffDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
-  if (diffDays < 7) return `${diffDays}天前`;
+  if (diffDays < 7) return t('daysAgo', { count: diffDays });
 
-  return `${date.getMonth() + 1}月${date.getDate()}日`;
+  return date.toLocaleDateString(language === 'zh' ? 'zh-CN' : 'en-US', { month: 'short', day: 'numeric' });
 }
 
 /**

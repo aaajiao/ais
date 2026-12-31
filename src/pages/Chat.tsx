@@ -222,10 +222,10 @@ export default function Chat() {
   const hasHistory = messages.length > 0 && chatTimestamp;
 
   return (
-    <div className="absolute lg:fixed inset-x-0 top-0 bottom-[var(--spacing-nav-bottom)] lg:top-[var(--spacing-chrome-desktop)] lg:bottom-0 pt-[var(--spacing-sticky-top)] flex flex-col bg-background">
-      {/* 顶部栏 - 显示历史信息和清除按钮 */}
+    <div className="absolute lg:fixed inset-x-0 top-0 bottom-[var(--spacing-nav-bottom)] lg:top-[var(--spacing-chrome-desktop)] lg:bottom-0 flex flex-col bg-background">
+      {/* 顶部栏 - 显示历史信息和清除按钮。iPhone Duo 展开竖放时跟系统的时间块同一行，至少跟它一样高 */}
       {hasHistory && (
-        <div className="max-lg:clock-row lg:px-6 py-2 border-b border-border flex items-center justify-between text-xs text-muted-foreground">
+        <div className="max-lg:clock-row lg:px-6 py-2 min-h-[var(--safe-area-top)] border-b border-border flex items-center justify-between text-xs text-muted-foreground">
           <span>
             {t('chatStartedAt')} {chatTimestamp.toLocaleString(i18n.language === 'zh' ? 'zh-CN' : 'en-US', {
               month: 'short',

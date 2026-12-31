@@ -163,10 +163,12 @@
   "chatHistory": {
     "startConversation": "Start Conversation",
     "tryAsking": "Try asking: \"How many editions does Guard have?\" or \"Which works are on consignment?\"",
-    "dateCount": "{{dates}} dates · {{messages}} messages",
+    "dateCount_one": "{{count}} day",
+    "dateCount_other": "{{count}} days",
     "expandAll": "Expand all",
     "collapseAll": "Collapse all",
-    "messageCount": "{{count}} messages"
+    "messageCount_one": "{{count}} message",
+    "messageCount_other": "{{count}} messages"
   },
   "auth": {
     "verifying": "Verifying identity..."

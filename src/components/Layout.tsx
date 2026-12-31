@@ -103,7 +103,7 @@ export default function Layout() {
   );
 
   return (
-    <div ref={shellRef} className="h-dvh bg-background flex flex-col overflow-hidden pl-[var(--safe-area-left)] pr-[var(--safe-area-right)]">
+    <div ref={shellRef} className="h-[var(--screen-height)] bg-background flex flex-col overflow-hidden pl-[var(--safe-area-left)] pr-[var(--safe-area-right)]">
       {/* 网络状态指示器 */}
       <NetworkIndicator />
 

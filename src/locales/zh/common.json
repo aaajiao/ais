@@ -163,7 +163,7 @@
   "chatHistory": {
     "startConversation": "开始对话",
     "tryAsking": "试试说：「Guard 有几个版本？」或「哪些作品在寄售？」",
-    "dateCount": "{{dates}} 个日期 · {{messages}} 条消息",
+    "dateCount": "{{count}} 天",
     "expandAll": "展开全部",
     "collapseAll": "折叠全部",
     "messageCount": "{{count}} 条消息"
