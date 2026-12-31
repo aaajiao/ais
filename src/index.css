@@ -27,8 +27,8 @@
 }
 /* 对话框的遮罩：四周 1rem，再让开时间块和 Home 条 */
 @utility modal-pad {
-  padding: calc(1rem + env(safe-area-inset-top, 0px)) calc(1rem + env(safe-area-inset-right, 0px))
-    calc(1rem + env(safe-area-inset-bottom, 0px)) calc(1rem + env(safe-area-inset-left, 0px));
+  padding: calc(1rem + var(--safe-area-top)) calc(1rem + max(var(--safe-area-right), var(--clock-right)))
+    calc(1rem + var(--safe-area-bottom)) calc(1rem + max(var(--safe-area-left), var(--clock-left)));
 }
 
 /* 手机上往下滑、底部导航收起时。属性由 useAutoHideNav 写在 Layout 根节点上 */
@@ -222,9 +222,23 @@ html, body {
    屏幕最下面空出一条。根元素写 100vh，系统会把视口补到整块屏，h-dvh 和 fixed 元素跟着变长
    （真机：869 → 951）。只能写在根元素上：直接把里面的元素写成 100lvh，超出视口的部分画不出来。
    只给 Duo：普通 iPhone 用默认状态栏，那里的 100vh 比页面高一截（WebKit bug 316008） */
-@media (display-mode: standalone), (display-mode: fullscreen) {
-  html.duo-fullscreen {
-    --root-height: 100vh;
+html.duo-app {
+  --root-height: 100vh;
+}
+
+/* 系统会把时间块那一边的 inset 报成 0（真机：展开竖放，页面 669×951，上面应为 82 却是 0，语言和明暗
+   按钮被挡住）。铺满整块屏时页面的尺寸只有下面几种，按尺寸补上，不全靠 env()。
+   没铺满时（旧图标、默认设置）是 382 / 594 / 867 宽或 869 高，系统自己留了边，不能补 */
+/* 展开竖放 */
+@media (width: 669px) and (min-height: 900px) {
+  html.duo-app {
+    --safe-area-top: max(env(safe-area-inset-top, 0px), 82px);
+  }
+}
+/* 外屏竖放、外屏横放、展开横放：时间块在侧边。哪边都报 0 时按右边算 */
+@media (width: 466px), (width: 678px), (width: 951px) {
+  html.duo-app {
+    --clock-right: max(env(safe-area-inset-right, 0px), calc(84px - env(safe-area-inset-left, 0px) - env(safe-area-inset-top, 0px)));
   }
 }
 
@@ -389,6 +403,14 @@ h1, h2, h3, .font-display {
   font-size: 0.875rem;
 }
 
+/* iPad 横屏：英文的九项导航要压一档才放得下 */
+@media (max-width: 1279.98px) {
+  .nav-link {
+    letter-spacing: 0;
+    font-size: 0.8125rem;
+  }
+}
+
 .nav-link::after {
   content: '';
   position: absolute;
@@ -418,16 +440,16 @@ h1, h2, h3, .font-display {
      矮横屏下图标和文字并排，见下方的 @media 覆盖。 */
   --spacing-nav-height: 4.0625rem;
   /* 底部导航栏的底部留白：有 home indicator 时让开它，没有时留 8px */
-  --spacing-nav-inset: max(0.5rem, env(safe-area-inset-bottom, 0px));
+  --spacing-nav-inset: max(0.5rem, var(--safe-area-bottom));
   /* 底部导航栏总高度（含 safe-area），用于页面操作栏定位 */
   --spacing-nav-bottom: calc(var(--spacing-nav-height) + var(--spacing-nav-inset));
   /* 页面底部内边距（导航栏 + 操作栏 + 安全边距） */
   --spacing-page-bottom: calc(var(--spacing-nav-bottom) + 5rem);
   /* 移动端头部高度（顶部工具栏），<header> 直接用它做高度。
      展开竖放全屏时和系统的时间块同一行，至少跟它一样高 */
-  --spacing-header-mobile: max(4.0625rem, env(safe-area-inset-top, 0px));
+  --spacing-header-mobile: max(4.0625rem, var(--safe-area-top));
   /* 吸顶的一行（45px 高）离屏幕顶的距离：全屏时贴着时间块的下沿，不挡字 */
-  --spacing-sticky-top: max(0px, calc(env(safe-area-inset-top, 0px) - 45px));
+  --spacing-sticky-top: max(0px, calc(var(--safe-area-top) - 45px));
   /* 桌面端全屏列表需要减去的高度：头部导航 ≈ 73px */
   --spacing-chrome-desktop: 4.5625rem;
 
@@ -504,8 +526,8 @@ h1, h2, h3, .font-display {
   :root {
     /* 导航：border 1 + min-h-11 44 = 45px */
     --spacing-nav-height: 2.8125rem;
-    --spacing-nav-inset: env(safe-area-inset-bottom, 0px);
-    --spacing-header-mobile: max(2.8125rem, env(safe-area-inset-top, 0px));
+    --spacing-nav-inset: var(--safe-area-bottom);
+    --spacing-header-mobile: max(2.8125rem, var(--safe-area-top));
   }
 }
 

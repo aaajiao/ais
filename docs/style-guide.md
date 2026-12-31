@@ -164,14 +164,15 @@ getStatusLabel('at_gallery') // → "外借中"
 
 | 设备 | 宽度 | 导航模式 | UI 特点 |
 |------|------|----------|---------|
-| iPhone | < 720px | 移动端 | 底部标签栏，内容卡片竖向布局 |
+| iPhone 竖屏、Duo 外屏竖屏 | < 560px | 移动端 | 底部标签栏，内容卡片竖向布局 |
+| iPhone 横屏、Duo 展开和横屏 | 594–951px | 移动端 | 底部标签栏，内容卡片水平布局 |
 | iPad mini 竖屏 | 744px | 移动端 | 底部标签栏，内容卡片水平布局 |
 | iPad 竖屏 | 820px | 移动端 | 底部标签栏，内容卡片水平布局 |
 | iPad 横屏 | ≥ 1024px | 桌面端 | 顶部导航 + Chat 侧边栏 |
 | Desktop | ≥ 1024px | 桌面端 | 同 iPad 横屏 |
 
 **关键断点**：
-- `min-[720px]` - 内容卡片（图片+信息）水平布局分界
+- `min-[560px]` - 内容卡片（图片+信息）水平布局分界（`src/components/ui/ArtworkImage.tsx`）
 - `lg` (1024px) - 移动端/桌面端导航分界
 - `xl` (1280px) - 大屏排版增强
 
@@ -180,13 +181,15 @@ getStatusLabel('at_gallery') // → "外借中"
 | 断点 | 用途 | 示例 |
 |------|------|------|
 | 默认 (无前缀) | 移动端基础样式 | `flex-1`, `fixed` |
-| `min-[720px]:` | 内容卡片水平布局（iPad mini+） | `min-[720px]:flex-row` |
+| `min-[560px]:` | 内容卡片水平布局（横放的手机、Duo 展开、iPad） | `min-[560px]:flex-row` |
 | `lg:` | 桌面端布局切换 | `lg:static`, `lg:flex-none` |
 | `xl:` | 大屏排版优化 | `xl:text-lg`, `xl:gap-8` |
 
 > **重要规则**：
 > - 移动端/桌面端**导航**切换**必须使用 `lg:`** 断点
-> - 内容卡片（图片+信息并排）使用 `min-[720px]:` 以支持 iPad mini 竖屏
+> - 内容卡片（图片+信息并排）用 `ImageCard` + `ArtworkImage`，不要自己再写一份。作品图**不裁切**：高度按图自己的比例，再按屏幕高度封顶，横屏手机上也能一眼看全。裁成方块（`object-cover`）只用于列表里的小缩略图
+> - 横屏和竖屏都要看：iPhone（402×812、874×402）、Duo 内外屏、iPad mini（744×1133、1133×744）、iPad（820×1180、1180×820）。侧边有刘海的横屏，贴边的元素要加 `--safe-area-left/right`
+> - 电脑版顶栏在 1024–1279px（iPad 横屏）要放得下**英文**的九项导航，改导航或右边那组按钮后在 1024px 看一眼退出按钮还在不在屏幕里
 > - **禁止使用 `md:`** 用于固定定位元素、底部操作栏、导航相关布局
 >
 > 原因：Layout 组件使用 `lg:hidden` 控制底部导航可见性。iPad mini 竖屏（744px）需要水平布局显示图片信息，但仍使用移动端导航。
@@ -422,6 +425,7 @@ import { Trash2, Pencil, X } from 'lucide-react';
 {/* 底部操作栏 - 使用 CSS 变量适配 safe-area */}
 <div className="fixed bottom-[var(--spacing-nav-bottom)] left-0 right-0 lg:bottom-0 lg:static lg:mt-6
                bg-background lg:bg-card border-t lg:border border-border p-4 lg:rounded-xl
+               max-lg:pl-[calc(1rem+var(--safe-area-left))] max-lg:pr-[calc(1rem+var(--safe-area-right))] short:py-2
                flex gap-3 lg:justify-end z-30">
   <Button variant="secondary" className="flex-1 lg:flex-none">
     次要操作
@@ -487,7 +491,9 @@ import { Trash2, Pencil, X } from 'lucide-react';
 - 状态栏样式和 manifest，iOS 只在「添加到主屏幕」那一刻读，已经装过的要重新添加：先在 Safari 里打开网站，等它自己刷新过一次（或者关掉标签页再打开），确认是新版；再删掉旧图标，重新添加。Safari 里还是旧版缓存时添加，得到的仍是旧布局。删图标会退出登录，也会清掉存在本机的对话记录、主题和模型选择。
 - 脚本给 `<html>` 加上 `duo-fullscreen` 类，下面的样式都只认它（`modal-pad` 除外，普通 iPhone 的刘海和 Home 条它也要让开）。其他设备没有这个类，布局不变。
 - 展开竖放时系统一开始给的视口只有 869px 高，底下空出一条。`src/index.css` 用 `--root-height` 把 `html, body` 写成 `100vh`，系统会补到 951（真机确认）。**不要**给普通 iPhone 开：默认状态栏下 `100vh` 比页面高一截（WebKit bug 316008）。也**不要**把里面的元素直接写成 `100lvh`：视口没补上时超出的部分画不出来。
-- 让开时间块的变量是 `--clock-*`，由 `env(safe-area-inset-*)` 算出来，其他设备上全是 0，不用写断点。
+- 让开时间块的变量是 `--clock-*` 和 `--safe-area-top`，由 `env(safe-area-inset-*)` 算出来，其他设备上 `--clock-*` 全是 0，不用写断点。
+- **不要在组件里直接写 `env(safe-area-inset-*)`**，用 `--safe-area-*` / `--clock-*`。真机上系统会把时间块那一边的 inset 报成 0（展开竖放 669×951，上面应为 82），语言和明暗按钮就被挡住。`src/index.css` 按页面的确切尺寸（铺满时只有 466、669、678、951 这几种宽）补上，只写在变量里。
+- 主屏幕 app 里 `<html>` 另有 `duo-app` 类，按 `navigator.standalone` 加；`--root-height` 和上一条的补值认它。不用 `display-mode` 媒体查询：真机上 `fullscreen` 不匹配。
 - 内容铺满整宽，只有页面开头这一段让开：
 
 | 工具类 | 用在哪 |

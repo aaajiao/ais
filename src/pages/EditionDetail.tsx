@@ -27,6 +27,7 @@ import {
 } from '@/components/editions/editionDetailUtils';
 import DeleteConfirmDialog from '@/components/ui/DeleteConfirmDialog';
 import { Button } from '@/components/ui/button';
+import { ImageCardSkeleton } from '@/components/ui/ArtworkImage';
 import { MessageSquare, Pencil } from 'lucide-react';
 
 type EditionHistory = Database['public']['Tables']['edition_history']['Row'];
@@ -177,15 +178,7 @@ export default function EditionDetail() {
       <div className="p-4 lg:p-6">
         <div className="h-8 w-24 bg-muted rounded mb-6 animate-pulse" />
         <div className="bg-card border border-border rounded-xl p-6 mb-6">
-          <div className="flex flex-col min-[720px]:flex-row gap-6">
-            <div className="w-full min-[720px]:w-48 h-48 bg-muted rounded-lg animate-pulse" />
-            <div className="flex-1 space-y-4">
-              <div className="h-8 bg-muted rounded w-3/4 animate-pulse" />
-              <div className="h-4 bg-muted rounded w-1/2 animate-pulse" />
-              <div className="h-4 bg-muted rounded w-2/3 animate-pulse" />
-              <div className="h-4 bg-muted rounded w-1/3 animate-pulse" />
-            </div>
-          </div>
+          <ImageCardSkeleton />
         </div>
       </div>
     );
@@ -315,7 +308,7 @@ export default function EditionDetail() {
       </div>
 
       {/* 底部操作栏 */}
-      <div data-nav-bar className="max-lg:transition-transform max-lg:duration-200 motion-reduce:transition-none nav-hidden:translate-y-[calc(100%+var(--spacing-nav-bottom))] fixed bottom-[var(--spacing-nav-bottom)] left-0 right-0 lg:bottom-0 lg:static lg:mt-6 bg-background lg:bg-card border-t lg:border border-border p-4 lg:rounded-xl flex gap-3 lg:justify-end z-30">
+      <div data-nav-bar className="max-lg:transition-transform max-lg:duration-200 motion-reduce:transition-none nav-hidden:translate-y-[calc(100%+var(--spacing-nav-bottom))] fixed bottom-[var(--spacing-nav-bottom)] left-0 right-0 lg:bottom-0 lg:static lg:mt-6 bg-background lg:bg-card border-t lg:border border-border p-4 max-lg:pl-[calc(1rem+var(--safe-area-left))] max-lg:pr-[calc(1rem+var(--safe-area-right))] short:py-2 lg:rounded-xl flex gap-3 lg:justify-end z-30">
         <Button
           onClick={handleChatAction}
           className="flex-1 lg:flex-none"

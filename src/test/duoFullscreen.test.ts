@@ -44,18 +44,20 @@ describe('duo-fullscreen.js', () => {
   it.each([
     ['竖放', 466, 678],
     ['系统把宽高对调', 678, 466],
+    ['展开着打开，报内屏的尺寸', 669, 951],
   ])('iPhone Duo（%s）：透明状态栏、四边延伸、全屏 manifest', (_name, width, height) => {
     run(width, height);
     expect(content('apple-mobile-web-app-status-bar-style')).toBe('black-translucent');
     expect(content('apple-mobile-web-app-capable')).toBe('yes');
     expect(content('viewport')).toMatch(/^width=device-width, viewport-fit=cover, .*viewport-fit-right=cover/);
     expect(manifest()).toBe('/manifest-duo.webmanifest');
-    expect(document.documentElement.classList.contains('duo-fullscreen')).toBe(true);
+    expect(document.documentElement.className).toBe('duo-fullscreen duo-app');
   });
 
   it('Duo 的 Safari 标签页：准备好添加到主屏幕要读的设置，但不改 viewport', () => {
     run(466, 678, { standalone: false });
     expect(content('viewport')).toBe('width=device-width, viewport-fit=cover');
+    expect(document.documentElement.className).toBe('duo-fullscreen');
     expect(content('apple-mobile-web-app-status-bar-style')).toBe('black-translucent');
     expect(manifest()).toBe('/manifest-duo.webmanifest');
   });

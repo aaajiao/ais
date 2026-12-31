@@ -109,9 +109,9 @@ export default function Layout() {
 
       {/* 桌面端顶部导航 (iPad 横屏 + 桌面) */}
       <header className="hidden lg:flex items-center justify-between px-6 py-4 border-b border-border">
-        <div className="flex items-center gap-4 xl:gap-5 2xl:gap-8">
+        <div className="flex items-center gap-3 xl:gap-5 2xl:gap-8">
           <h1 className="text-xl font-bold tracking-tight">{t('appTitle', { artistName })}</h1>
-          <nav className="flex gap-3 xl:gap-4 2xl:gap-6">
+          <nav className="flex gap-2.5 xl:gap-4 2xl:gap-6">
             <NavLink
               to="/"
               end
@@ -187,15 +187,18 @@ export default function Layout() {
             </NavLink>
           </nav>
         </div>
-        <div className="flex items-center gap-4">
+        {/* 英文界面的导航最长，iPad 横屏（1024 到 1279）放不下，这一组让位：对话只留图标，不放头像，间距收紧。
+            再宽一点先截短邮箱。退出按钮不能被挤出屏幕 */}
+        <div className="flex items-center gap-2 pl-3 xl:gap-3 2xl:gap-4 min-w-0">
           {/* 桌面端对话按钮：切换侧边栏 */}
           <Button
             variant={chatSidebarOpen ? 'default' : 'secondary'}
             size="small"
+            className="shrink-0"
             onClick={() => setChatSidebarOpen(!chatSidebarOpen)}
           >
             <MessageSquare />
-            <span className="text-xs uppercase tracking-wider font-medium">{t('chat')}</span>
+            <span className="max-xl:sr-only text-xs uppercase tracking-wider font-medium">{t('chat')}</span>
           </Button>
           {/* 语言切换 */}
           <LanguageSwitcher />
@@ -209,23 +212,23 @@ export default function Layout() {
             {resolvedTheme === 'dark' ? <Sun /> : <Moon />}
           </IconButton>
           {/* 用户信息和登出 */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 xl:gap-3 min-w-0">
             {user?.user_metadata?.avatar_url && (
               <img
                 src={user.user_metadata.avatar_url}
                 alt="Avatar"
-                className="w-8 h-8 rounded-full"
+                className="w-8 h-8 rounded-full shrink-0 max-xl:hidden"
                 referrerPolicy="no-referrer"
               />
             )}
-            <span className="text-sm text-muted-foreground hidden xl:inline">
+            <span className="text-sm text-muted-foreground hidden xl:block min-w-0 truncate">
               {user?.email}
             </span>
             <Button
               variant="ghost"
               size="mini"
               onClick={handleSignOut}
-              className="text-xs uppercase tracking-wider"
+              className="shrink-0 text-xs uppercase tracking-wider"
             >
               {t('signOut')}
             </Button>
