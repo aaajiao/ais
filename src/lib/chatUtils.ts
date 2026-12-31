@@ -1,11 +1,11 @@
 import type { UIMessage } from 'ai';
+import type { TFunction } from 'i18next';
 
 /**
  * 消息分组结构
  */
 export interface MessageGroup {
   date: string;           // 'YYYY-MM-DD'
-  displayDate: string;    // '今天' | '昨天' | '1月20日'
   messages: UIMessage[];
 }
 
@@ -20,6 +20,12 @@ export function isCompactionSummary(part: UIMessage['parts'][number]): boolean {
   return part.type === 'text' && part.providerMetadata?.anthropic?.type === 'compaction';
 }
 
+/** 这一天在用户所在时区的日期，'YYYY-MM-DD' */
+function toDateKey(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 /**
  * 按日期分组消息
  * 参考 HistoryTimeline 的 getDateKey 逻辑
@@ -28,15 +34,13 @@ export function groupMessagesByDate(messages: UIMessage[]): MessageGroup[] {
   if (messages.length === 0) return [];
 
   const groups = new Map<string, UIMessage[]>();
-  const now = new Date();
 
   messages.forEach((msg, index) => {
     // 使用消息元数据中的时间戳，或根据索引估算
     const metadata = msg.metadata as { createdAt?: number } | undefined;
     const timestamp = metadata?.createdAt
       || Date.now() - (messages.length - index) * 60000;
-    const date = new Date(timestamp);
-    const dateKey = date.toISOString().split('T')[0];
+    const dateKey = toDateKey(new Date(timestamp));
 
     if (!groups.has(dateKey)) {
       groups.set(dateKey, []);
@@ -49,32 +53,29 @@ export function groupMessagesByDate(messages: UIMessage[]): MessageGroup[] {
     .sort(([a], [b]) => b.localeCompare(a))
     .map(([date, msgs]) => ({
       date,
-      displayDate: formatDateLabel(new Date(date), now),
       messages: msgs,
     }));
 }
 
 /**
- * 格式化日期显示
- * 参考 HistoryTimeline 的 formatRelativeTime
+ * 格式化日期显示：今天 / 昨天 / 3天前 / 1月20日，跟着界面语言
+ * @param t `common` 命名空间的翻译函数
  */
-export function formatDateLabel(date: Date, now: Date = new Date()): string {
-  // 使用本地日期比较，避免时区问题
-  const dateStr = date.toLocaleDateString('zh-CN');
-  const nowStr = now.toLocaleDateString('zh-CN');
+export function formatDateLabel(
+  date: Date,
+  t: TFunction<'common'>,
+  language: string,
+  now: Date = new Date()
+): string {
+  // 按日历上隔了几天算，不按满 24 小时算。换夏令时那天只有 23 小时，所以取整
+  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((midnight(now) - midnight(date)) / (1000 * 60 * 60 * 24));
 
-  if (dateStr === nowStr) return '今天';
+  if (days === 0) return t('today');
+  if (days === 1) return t('yesterday');
+  if (days > 1 && days < 7) return t('daysAgo', { count: days });
 
-  const yesterday = new Date(now);
-  yesterday.setDate(yesterday.getDate() - 1);
-  if (date.toLocaleDateString('zh-CN') === yesterday.toLocaleDateString('zh-CN')) {
-    return '昨天';
-  }
-
-  const diffDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
-  if (diffDays < 7) return `${diffDays}天前`;
-
-  return `${date.getMonth() + 1}月${date.getDate()}日`;
+  return date.toLocaleDateString(language === 'zh' ? 'zh-CN' : 'en-US', { month: 'short', day: 'numeric' });
 }
 
 /**
@@ -88,5 +89,5 @@ export function isSameDay(d1: Date, d2: Date): boolean {
  * 获取今天的日期字符串 (YYYY-MM-DD)
  */
 export function getTodayDateKey(): string {
-  return new Date().toISOString().split('T')[0];
+  return toDateKey(new Date());
 }

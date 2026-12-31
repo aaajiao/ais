@@ -1,42 +1,31 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import type { TFunction } from 'i18next';
+import en from '@/locales/en/common.json';
+import zh from '@/locales/zh/common.json';
 import { formatDateLabel, isSameDay, getTodayDateKey, groupMessagesByDate } from './chatUtils';
 import type { UIMessage } from 'ai';
 
+const translate = (common: Record<string, unknown>) =>
+  ((key: string, options?: { count?: number }) =>
+    String(common[key]).replace('{{count}}', String(options?.count))) as unknown as TFunction<'common'>;
+
 describe('formatDateLabel', () => {
-  it('should return "今天" for today', () => {
-    const now = new Date('2024-06-15T10:00:00');
-    const today = new Date('2024-06-15T08:00:00');
-    expect(formatDateLabel(today, now)).toBe('今天');
+  const now = new Date('2024-06-15T10:00:00');
+
+  it.each([
+    ['今天', '2024-06-15T08:00:00', '今天', 'Today'],
+    ['昨天', '2024-06-14T20:00:00', '昨天', 'Yesterday'],
+    ['2 到 6 天前', '2024-06-12T10:00:00', '3天前', '3 days ago'],
+    ['前天晚上，还不满 48 小时', '2024-06-13T23:00:00', '2天前', '2 days ago'],
+    ['7 天以上写日期', '2024-06-01T10:00:00', '6月1日', 'Jun 1'],
+    ['去年', '2023-12-20T10:00:00', '12月20日', 'Dec 20'],
+  ])('%s：跟着界面语言', (_name, date, chinese, english) => {
+    expect(formatDateLabel(new Date(date), translate(zh), 'zh', now)).toBe(chinese);
+    expect(formatDateLabel(new Date(date), translate(en), 'en', now)).toBe(english);
   });
 
-  it('should return "昨天" for yesterday', () => {
-    const now = new Date('2024-06-15T10:00:00');
-    const yesterday = new Date('2024-06-14T20:00:00');
-    expect(formatDateLabel(yesterday, now)).toBe('昨天');
-  });
-
-  it('should return "X天前" for 2-6 days ago', () => {
-    const now = new Date('2024-06-15T10:00:00');
-    const threeDaysAgo = new Date('2024-06-12T10:00:00');
-    expect(formatDateLabel(threeDaysAgo, now)).toBe('3天前');
-  });
-
-  it('should return "月日" format for 7+ days ago', () => {
-    const now = new Date('2024-06-15T10:00:00');
-    const oldDate = new Date('2024-06-01T10:00:00');
-    expect(formatDateLabel(oldDate, now)).toBe('6月1日');
-  });
-
-  it('should handle year boundaries correctly', () => {
-    const now = new Date('2024-01-02T10:00:00');
-    const lastYear = new Date('2023-12-20T10:00:00');
-    expect(formatDateLabel(lastYear, now)).toBe('12月20日');
-  });
-
-  it('should use current date if now is not provided', () => {
-    const today = new Date();
-    const result = formatDateLabel(today);
-    expect(result).toBe('今天');
+  it('不传 now 时按现在算', () => {
+    expect(formatDateLabel(new Date(), translate(en), 'en')).toBe('Today');
   });
 });
 
@@ -72,10 +61,13 @@ describe('getTodayDateKey', () => {
     expect(dateKey).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
-  it('should match today ISO date', () => {
-    const dateKey = getTodayDateKey();
-    const expected = new Date().toISOString().split('T')[0];
-    expect(dateKey).toBe(expected);
+  it('按用户所在时区算，不按 UTC：凌晨和深夜都还是今天', () => {
+    vi.useFakeTimers();
+    for (const time of ['2024-06-15T00:10:00', '2024-06-15T23:50:00']) {
+      vi.setSystemTime(new Date(time));
+      expect(getTodayDateKey()).toBe('2024-06-15');
+    }
+    vi.useRealTimers();
   });
 });
 
@@ -108,7 +100,7 @@ describe('groupMessagesByDate', () => {
     const groups = groupMessagesByDate(messages);
     expect(groups.length).toBe(1);
     expect(groups[0].messages.length).toBe(2);
-    expect(groups[0].displayDate).toBe('今天');
+    expect(groups[0].date).toBe(getTodayDateKey());
   });
 
   it('should sort groups by date (newest first)', () => {
@@ -140,8 +132,8 @@ describe('groupMessagesByDate', () => {
 
     const groups = groupMessagesByDate(messages);
     expect(groups.length).toBe(2);
-    expect(groups[0].displayDate).toBe('今天');
-    expect(groups[1].displayDate).toBe('昨天');
+    expect(groups[0].date).toBe(getTodayDateKey());
+    expect(groups[1].date < groups[0].date).toBe(true);
   });
 
   it('should handle messages without metadata', () => {

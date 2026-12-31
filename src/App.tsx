@@ -33,9 +33,9 @@ function App() {
         position="top-center"
         richColors
         // 全屏时让开系统浮在角上的时间块
-        offset={{ top: 'calc(24px + var(--safe-area-top))' }}
+        offset={{ top: 'calc(24px + var(--safe-area-top) - var(--fixed-shift))' }}
         mobileOffset={{
-          top: 'calc(16px + var(--safe-area-top))',
+          top: 'calc(16px + var(--safe-area-top) - var(--fixed-shift))',
           // sonner 的宽度是 100% - left * 2，两边只能一样
           left: 'max(16px, var(--clock-left), var(--clock-right))',
           right: 'max(16px, var(--clock-left), var(--clock-right))',
