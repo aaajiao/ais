@@ -31,5 +31,5 @@
   document.addEventListener('DOMContentLoaded', function () {
     var link = document.querySelector('link[rel="manifest"]');
     if (link) link.href = '/manifest-duo.webmanifest';
-  });
+  }, { once: true });
 })();

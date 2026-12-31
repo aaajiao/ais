@@ -414,7 +414,7 @@ import { Trash2, Pencil, X } from 'lucide-react';
 
 ```tsx
 {/* 页面容器需要足够的底部 padding */}
-{/* 手机左右留 16px，和顶栏的应用名对齐；电脑 24px */}
+{/* 手机左右留 16px，和顶栏的应用名对齐；电脑 24px。标题行加 clock-title，见「iPhone Duo 全屏」 */}
 <div className="p-4 lg:p-6 pb-[var(--spacing-page-bottom)] lg:pb-6">
   {/* 页面内容 */}
 </div>
@@ -470,10 +470,34 @@ import { Trash2, Pencil, X } from 'lucide-react';
 - `<main>` 的底部 padding 不随收放变化，否则内容会跳。
 - 点底部导航里的当前页：没在顶部时先回到顶部，已经在顶部才照常导航。
 - 吸顶的选项卡（可视化）切换时，`navigate` 带上 `BELOW_APP_BAR`：新内容停在顶栏下面。回到最顶上的话选项卡会往下掉一个顶栏的高度，连点第二下就点到语言和明暗按钮了。
-- 底部导航和页面操作栏用页面底色 `bg-background`，不用 `bg-card`。iPhone Duo 右边有一条系统栏（约 82pt），网页铺不到那里，颜色由系统按 `theme-color` 填；`theme-color` 就是页面底色，导航同色才能和它连成一片，否则右边断开一截。
+- 底部导航和页面操作栏用页面底色 `bg-background`，不用 `bg-card`。
 - 五个标签 `flex-1` 等距，字号 11px。
 - 触屏上按钮、选项卡、导航不能被长按选中文字（`src/index.css` 的 `@media (pointer: coarse)`）；终端页的行、作品信息这类内容仍然可以选。
 - 手机上 `<main>` 必须只有一个子元素：`useMainScrollRestoration` 靠它的高度变化判断内容长好了没有。
+
+### iPhone Duo 全屏
+
+默认设置下，主屏幕 app 在 Duo 外屏右边让出 84pt、展开竖放顶上让出 82pt 给系统。`public/duo-fullscreen.js` 在 Duo 上换成透明状态栏、四边 `viewport-fit`、`display: fullscreen` 的 manifest，页面就铺满整块屏，时间和电量浮在角上（真机 iOS 27.3.1，2026-12-31）：
+
+| 姿态 | 页面 | inset | 时间块 |
+|------|------|-------|--------|
+| 外屏竖放 | 466×678 | 右 84、下 34 | 竖的，右上角，x 391 起、y 20 到 166 |
+| 展开竖放 | 669×951 | 上 82、下 34 | 横的，右上角，x 542 起、y 21 到 75 |
+
+- iOS 只在「添加到主屏幕」那一刻读这些设置，已经装过的要删掉图标重新添加。普通 iPhone 不受影响。
+- 展开竖放时系统一开始给的视口只有 869px 高，底下空出一条。`src/index.css` 在 `display-mode: standalone / fullscreen` 下把 `html, body` 写成 `100vh`，系统会补到 951。**不要**把里面的元素直接写成 `100lvh`：视口没补上时超出的部分画不出来。
+- 让开时间块的变量是 `--clock-*`，由 `env(safe-area-inset-*)` 算出来：**只有一侧有 inset** 才算时间块，左右都有是普通 iPhone 横放的刘海。其他设备上全是 0，不用写断点。
+- 内容铺满整宽，只有页面开头这一段让开：
+
+| 工具类 | 用在哪 |
+|--------|--------|
+| `clock-row` | 贴着屏幕顶的一整行（顶栏、吸顶的选项卡、批量操作栏），替代 `px-4` |
+| `clock-title` | 页面的标题行。留到时间块下沿，后面的内容用整宽 |
+| `clock-view` | 可视化每个视图的标题行（上面还有选项卡） |
+| `modal-pad` | 对话框遮罩 |
+
+- 新页面的标题行要加 `clock-title`；新的吸顶元素用 `top-[var(--spacing-sticky-top)]`。
+- 滚上去的内容会从时间块下面经过，和灵动岛一样，不用处理。
 
 **对话框按钮**（无需响应式宽度）：
 ```tsx
@@ -502,8 +526,7 @@ import { Trash2, Pencil, X } from 'lucide-react';
 | 属性 | 值 | 说明 |
 |------|-----|------|
 | 外层 `modal-overlay` | CSS 类 | 阻止触摸手势，防止页面晃动 |
-| 外层 `p-4` | `1rem` | 基础内边距 |
-| 外层 `pb-[var(--spacing-modal-bottom)]` | CSS 变量 | 底部额外加上 safe-area 高度（定义在 index.css） |
+| 外层 `modal-pad` | 工具类 | 四周 1rem，再加上各边的 safe-area（Home 条、iPhone Duo 的时间块），定义在 index.css |
 | 内层 `modal-content` | CSS 类 | 允许垂直滚动，防止滚动穿透 |
 | 内层 `max-h-[85dvh]` | 85% 动态视口高度 | 限制对话框最大高度 |
 | 内层 `overflow-y-auto` | 自动滚动 | 内容过多时可滚动 |
