@@ -148,8 +148,8 @@ export default function Editions() {
 
   if (isLoading && items.length === 0) {
     return (
-      <div className="p-6">
-        <h1 className="text-page-title mb-6 xl:mb-8">{t('title')}</h1>
+      <div className="p-4 lg:p-6">
+        <h1 className="text-page-title clock-title mb-6 xl:mb-8">{t('title')}</h1>
         {/* 骨架屏 */}
         <div className="flex gap-2 mb-6">
           {[1, 2, 3, 4, 5, 6].map((i) => (
@@ -181,8 +181,8 @@ export default function Editions() {
   // 手上有缓存就照常显示，这次没刷新成功不挡着看
   if (error && items.length === 0) {
     return (
-      <div className="p-6">
-        <h1 className="text-page-title mb-6 xl:mb-8">{t('title')}</h1>
+      <div className="p-4 lg:p-6">
+        <h1 className="text-page-title clock-title mb-6 xl:mb-8">{t('title')}</h1>
         <div className="bg-destructive/10 border border-destructive/20 rounded-xl p-4 text-destructive">
           {error.message}
         </div>
@@ -191,8 +191,8 @@ export default function Editions() {
   }
 
   return (
-    <div className="p-6 flex flex-col lg:h-[calc(100dvh-var(--spacing-chrome-desktop))]">
-      <h1 className="text-page-title mb-6 xl:mb-8">{t('title')}</h1>
+    <div className="p-4 lg:p-6 flex flex-col lg:h-[calc(100dvh-var(--spacing-chrome-desktop))]">
+      <h1 className="text-page-title clock-title mb-6 xl:mb-8">{t('title')}</h1>
 
       {/* 位置过滤 active chip —— 从位置页跳转过来时显示，点 × 清除 */}
       {locationIdParam && (

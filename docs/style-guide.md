@@ -414,14 +414,15 @@ import { Trash2, Pencil, X } from 'lucide-react';
 
 ```tsx
 {/* 页面容器需要足够的底部 padding */}
-<div className="p-6 pb-[var(--spacing-page-bottom)] lg:pb-6">
+{/* 手机左右留 16px，和顶栏的应用名对齐；电脑 24px */}
+<div className="p-4 lg:p-6 pb-[var(--spacing-page-bottom)] lg:pb-6">
   {/* 页面内容 */}
 </div>
 
 {/* 底部操作栏 - 使用 CSS 变量适配 safe-area */}
 <div className="fixed bottom-[var(--spacing-nav-bottom)] left-0 right-0 lg:bottom-0 lg:static lg:mt-6
-               bg-card border-t lg:border border-border p-4 lg:rounded-xl
-               flex gap-3 lg:justify-end z-40">
+               bg-background lg:bg-card border-t lg:border border-border p-4 lg:rounded-xl
+               flex gap-3 lg:justify-end z-30">
   <Button variant="secondary" className="flex-1 lg:flex-none">
     次要操作
   </Button>
@@ -445,9 +446,11 @@ import { Trash2, Pencil, X } from 'lucide-react';
 | 层级 | 元素 | 高度 | z-index |
 |------|------|------|---------|
 | 1 | Safe Area (Home Indicator) | 0-34px | - |
-| 2 | 全局底部导航 | 65px（矮横屏 45px） | z-50 |
-| 3 | 页面操作栏 | ~76px | z-40 |
+| 2 | 全局底部导航 | 65px（矮横屏 45px） | z-40 |
+| 3 | 页面操作栏 | ~76px | z-30 |
 | 4 | 页面内容 | - | - |
+
+对话框的遮罩是 z-50，**必须盖住上面两层**。导航也是 z-50 的话，它在 DOM 里排在后面，会压在对话框上：外屏只有 678px 高，长对话框的保存按钮正好被挡住（2026-12 修）。
 
 页面内容使用 `pb-[var(--spacing-page-bottom)]` 自动计算：导航栏 + safe-area + 操作栏高度
 
@@ -467,6 +470,9 @@ import { Trash2, Pencil, X } from 'lucide-react';
 - `<main>` 的底部 padding 不随收放变化，否则内容会跳。
 - 点底部导航里的当前页：没在顶部时先回到顶部，已经在顶部才照常导航。
 - 吸顶的选项卡（可视化）切换时，`navigate` 带上 `BELOW_APP_BAR`：新内容停在顶栏下面。回到最顶上的话选项卡会往下掉一个顶栏的高度，连点第二下就点到语言和明暗按钮了。
+- 底部导航和页面操作栏用页面底色 `bg-background`，不用 `bg-card`。iPhone Duo 右边有一条系统栏（约 82pt），网页铺不到那里，颜色由系统按 `theme-color` 填；`theme-color` 就是页面底色，导航同色才能和它连成一片，否则右边断开一截。
+- 五个标签 `flex-1` 等距，字号 11px。
+- 触屏上按钮、选项卡、导航不能被长按选中文字（`src/index.css` 的 `@media (pointer: coarse)`）；终端页的行、作品信息这类内容仍然可以选。
 - 手机上 `<main>` 必须只有一个子元素：`useMainScrollRestoration` 靠它的高度变化判断内容长好了没有。
 
 **对话框按钮**（无需响应式宽度）：
@@ -485,7 +491,7 @@ import { Trash2, Pencil, X } from 'lucide-react';
 
 ```tsx
 {/* 模态对话框标准实现 */}
-<div className="modal-overlay fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 pb-[--spacing-modal-bottom]">
+<div className="modal-overlay fixed inset-0 bg-black/50 flex items-center justify-center z-50 modal-pad">
   <div className="modal-content bg-card border border-border rounded-xl p-6 w-full max-w-md max-h-[85dvh] overflow-y-auto">
     {/* 对话框内容 */}
   </div>
@@ -497,7 +503,7 @@ import { Trash2, Pencil, X } from 'lucide-react';
 |------|-----|------|
 | 外层 `modal-overlay` | CSS 类 | 阻止触摸手势，防止页面晃动 |
 | 外层 `p-4` | `1rem` | 基础内边距 |
-| 外层 `pb-[--spacing-modal-bottom]` | CSS 变量 | 底部额外加上 safe-area 高度（定义在 index.css） |
+| 外层 `pb-[var(--spacing-modal-bottom)]` | CSS 变量 | 底部额外加上 safe-area 高度（定义在 index.css） |
 | 内层 `modal-content` | CSS 类 | 允许垂直滚动，防止滚动穿透 |
 | 内层 `max-h-[85dvh]` | 85% 动态视口高度 | 限制对话框最大高度 |
 | 内层 `overflow-y-auto` | 自动滚动 | 内容过多时可滚动 |

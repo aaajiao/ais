@@ -15,9 +15,9 @@ export default function Import() {
   const [tab, setTab] = useState<ImportTab>('md');
 
   return (
-    <div className="p-6 pb-[var(--spacing-nav-bottom)] lg:pb-6">
+    <div className="p-4 lg:p-6 pb-[var(--spacing-nav-bottom)] lg:pb-6">
       {/* 页面标题 */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 clock-title mb-6">
         <h1 className="text-page-title">{t('title')}</h1>
         <Link
           to="/artworks"
@@ -102,7 +102,7 @@ export default function Import() {
 ![](https://example.com/image2.jpg)`}
               </pre>
 
-              <div className="grid grid-cols-2 gap-4 mt-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
                 <div>
                   <p className="font-medium text-foreground mb-2">
                     {t('help.supportedFields')}

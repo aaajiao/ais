@@ -376,8 +376,6 @@ const ONE_LINE: TerminalColumn[] = [
 ];
 /** 一行时位置列最窄能压到几个字符；再窄就拆成两行 */
 const MIN_LOCATION = 30;
-/** 窄屏第一行放认得出是哪件、在什么状态的信息 */
-const FIRST_LINE: TerminalColumn[] = ['inv', 'edition', 'status', 'price'];
 
 /**
  * 决定一条记录排成一行还是两行。列宽取实际最长的值；差一点放不下时先压缩位置列。
@@ -397,37 +395,47 @@ export function layoutTerminal(
     const cells = rowCells(row);
     for (const c of ONE_LINE) natural[c] = Math.max(natural[c], cells[c].length);
   }
-  const cellsOf = (columns: TerminalColumn[]) =>
-    columns.map((column) => ({ column, width: natural[column] }));
-  const widthOf = (columns: TerminalColumn[], gap: number) =>
-    columns.reduce((sum, c) => sum + natural[c], 0) + gap * (columns.length - 1);
 
-  const oneLine = widthOf(ONE_LINE, 2);
+  const oneLine =
+    ONE_LINE.reduce((sum, c) => sum + natural[c], 0) + 2 * (ONE_LINE.length - 1);
   const limit = available ?? oneLine;
   const excess = Math.max(0, oneLine - limit);
   if (excess === 0 || natural.location - excess >= MIN_LOCATION) {
     natural.location -= excess;
     return {
-      lines: [cellsOf(ONE_LINE)],
+      lines: [ONE_LINE.map((column) => ({ column, width: natural[column] }))],
       gap: 2,
       width: oneLine - excess,
       overflows: false,
     };
   }
 
-  const gap = widthOf(FIRST_LINE, 2) <= limit ? 2 : 1;
-  const width = Math.max(limit, widthOf(FIRST_LINE, gap));
-  // 价格吃掉第一行剩下的宽度，靠右对齐；位置吃掉第二行剩下的宽度，太长时截断
-  const first = cellsOf(FIRST_LINE);
-  first[3].width += width - widthOf(FIRST_LINE, gap);
-  const type = Math.min(natural.type, Math.floor(width / 2));
+  // 两行共用同一组列，上下对得齐：
+  //   inv    status   ed          price
+  //   year   type     location…
+  // 状态和类型叠在一起，是因为它们一样长（in_production / Digital Printing）；版数很短，
+  // 放在位置上面。换成 inv / ed / status 的话，外屏一行要 58 个字符，放不下。
+  const a = Math.max(natural.inv, natural.year);
+  let b = Math.max(natural.status, natural.type);
+  const rest = a + natural.edition + natural.price;
+  const gap = rest + b + 2 * 3 <= limit ? 2 : 1;
+  // 还差几个字符（360px 的手机）就截断类型，状态不截
+  b = Math.max(natural.status, Math.min(b, limit - rest - gap * 3));
+  const width = Math.max(limit, rest + b + gap * 3);
   return {
     lines: [
-      first,
       [
-        { column: 'year', width: natural.year },
-        { column: 'type', width: type },
-        { column: 'location', width: width - natural.year - type - gap * 2 },
+        { column: 'inv', width: a },
+        { column: 'status', width: b },
+        { column: 'edition', width: natural.edition },
+        // 价格吃掉剩下的宽度，靠右对齐
+        { column: 'price', width: width - a - b - natural.edition - gap * 3 },
+      ],
+      [
+        { column: 'year', width: a },
+        { column: 'type', width: b },
+        // 位置吃掉剩下的宽度，太长时截断
+        { column: 'location', width: width - a - b - gap * 2 },
       ],
     ],
     gap,

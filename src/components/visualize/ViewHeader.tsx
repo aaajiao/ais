@@ -17,7 +17,7 @@ export interface ViewHeaderProps {
 export function ViewHeader({ title, description, aside }: ViewHeaderProps) {
   const isCompact = useIsCompact();
   return (
-    <header className="space-y-1">
+    <header className="space-y-1 max-lg:clock-view">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-sm lg:text-base font-bold uppercase tracking-wider min-w-0">
           {title}

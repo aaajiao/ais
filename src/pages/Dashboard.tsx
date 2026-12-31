@@ -50,8 +50,8 @@ export default function Dashboard() {
 
   if (error) {
     return (
-      <div className="p-4 sm:p-6 lg:p-8">
-        <h1 className="text-page-title mb-6 xl:mb-8">{t('title')}</h1>
+      <div className="p-4 lg:p-8">
+        <h1 className="text-page-title clock-title mb-6 xl:mb-8">{t('title')}</h1>
         <div className="bg-destructive/10 border border-destructive/20 rounded-xl p-4 text-destructive">
           {error instanceof Error ? error.message : tCommon('error')}
         </div>
@@ -61,8 +61,8 @@ export default function Dashboard() {
 
   if (loading) {
     return (
-      <div className="p-4 sm:p-6 lg:p-8">
-        <h1 className="text-page-title mb-6 xl:mb-8">{t('title')}</h1>
+      <div className="p-4 lg:p-8">
+        <h1 className="text-page-title clock-title mb-6 xl:mb-8">{t('title')}</h1>
         {/* 骨架屏 - 不对称网格 */}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4 md:gap-6 mb-8">
           <div className="col-span-2 md:row-span-2 bg-card border border-border rounded-xl p-6">
@@ -97,8 +97,8 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 pb-[var(--spacing-nav-bottom)] lg:pb-8">
-      <h1 className="text-page-title mb-6 xl:mb-8">{t('title')}</h1>
+    <div className="p-4 lg:p-8 pb-[var(--spacing-nav-bottom)] lg:pb-8">
+      <h1 className="text-page-title clock-title mb-6 xl:mb-8">{t('title')}</h1>
 
       {/* 统计卡片 - 不对称网格 */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4 md:gap-6 mb-8">

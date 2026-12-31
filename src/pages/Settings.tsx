@@ -12,8 +12,8 @@ export default function Settings() {
   useDocumentTitle(t('nav:settings'));
 
   return (
-    <div className="p-6 pb-[var(--spacing-nav-bottom)] lg:pb-6">
-      <h1 className="text-page-title mb-6 xl:mb-8">{t('title')}</h1>
+    <div className="p-4 lg:p-6 pb-[var(--spacing-nav-bottom)] lg:pb-6">
+      <h1 className="text-page-title clock-title mb-6 xl:mb-8">{t('title')}</h1>
 
       {/* AI 模型设置 */}
       <ModelSettings />

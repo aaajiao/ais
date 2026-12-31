@@ -315,18 +315,18 @@ function StepIndicator({ currentStep }: { currentStep: ImportStep }) {
   ];
 
   return (
-    <div className="flex items-center gap-4 text-sm">
+    <div className="flex items-center gap-2 sm:gap-4 text-xs sm:text-sm">
       {steps.map((s, index) => (
         <div key={s.key} className="contents">
-          <div className={`flex items-center gap-2 ${currentStep === s.key ? 'text-primary font-medium' : 'text-muted-foreground'}`}>
-            <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${
+          <div className={`flex max-sm:flex-col items-center gap-1 sm:gap-2 text-center ${currentStep === s.key ? 'text-primary font-medium' : 'text-muted-foreground'}`}>
+            <span className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-xs ${
               currentStep === s.key ? 'bg-primary text-primary-foreground' : 'bg-muted'
             }`}>
               {index + 1}
             </span>
             {s.label}
           </div>
-          {index < steps.length - 1 && <div className="flex-1 h-px bg-border" />}
+          {index < steps.length - 1 && <div className="flex-1 h-px bg-border max-sm:self-start max-sm:mt-3" />}
         </div>
       ))}
     </div>

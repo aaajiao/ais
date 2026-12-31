@@ -99,13 +99,13 @@ export default function ApiKeySettings() {
           </Button>
         </div>
       ) : (
-        <div className="flex items-center gap-2 mb-4">
+        <div className="flex max-sm:flex-col sm:items-center gap-2 mb-4">
           <input
             type="text"
             value={newKeyName}
             onChange={e => setNewKeyName(e.target.value)}
             placeholder={t('apiKeys.namePlaceholder')}
-            className="flex-1 px-3 py-2 bg-background border border-border rounded-lg text-sm"
+            className="sm:flex-1 min-w-0 px-3 py-2 bg-background border border-border rounded-lg text-sm"
             onKeyDown={e => e.key === 'Enter' && handleCreate()}
           />
           <Button

@@ -201,7 +201,7 @@ export default function DiasporaView({
       <div
         className={
           'relative overflow-hidden border border-border w-full aspect-[1/1.15] min-h-64 short:min-h-52 ' +
-          'max-h-[calc(100dvh-var(--spacing-header-mobile)-var(--spacing-nav-bottom)-env(safe-area-inset-top)-7rem)] ' +
+          'max-h-[calc(100dvh-var(--spacing-header-mobile)-var(--spacing-nav-bottom)-7rem)] ' +
           'lg:aspect-[1200/680] lg:min-h-0 lg:max-h-[70vh]'
         }
       >

@@ -284,6 +284,12 @@ describe('invalidateOnEditionEdit', () => {
 
 ---
 
+## 检查排版
+
+- **要加载真实字体**。Space Mono 和 IBM Plex Sans 来自 Google Fonts，测试浏览器连不上外网时会用系统字体顶替，字宽不同，溢出、对不齐都看不出来（2026-12 终端页的横线短一截就是这样漏掉的）。
+- happy-dom 不排版，宽度、换行、遮挡只能在真浏览器里看。
+- 至少看这几个尺寸：382×678（iPhone Duo 外屏）、669×869（内屏竖放）、867×669（内屏横放）、393×852（普通手机）、1440×900。中英文都要看，英文通常更长。
+
 ## MSW (Mock Service Worker)
 
 项目使用 MSW 模拟 Supabase API 请求。

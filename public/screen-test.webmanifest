@@ -1,9 +1,0 @@
-{
-  "name": "屏幕测试",
-  "short_name": "屏幕测试",
-  "display": "fullscreen",
-  "display_override": ["fullscreen", "standalone"],
-  "background_color": "#34c759",
-  "theme_color": "#af52de",
-  "icons": [{ "src": "/icons/pwa-512x512.png", "sizes": "512x512", "type": "image/png" }]
-}

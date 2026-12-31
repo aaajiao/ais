@@ -131,7 +131,7 @@ export default function ExportDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 pb-[--spacing-modal-bottom]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 modal-pad">
       <div className="bg-card border border-border rounded-xl w-full max-w-md shadow-xl max-h-[85dvh] overflow-y-auto">
         {/* 头部 */}
         <div className="flex items-center justify-between p-4 border-b border-border">
@@ -182,7 +182,7 @@ export default function ExportDialog({
                   onChange={(e) =>
                     setOptions({ ...options, includePrice: e.target.checked })
                   }
-                  className="w-4 h-4 accent-primary"
+                  className="w-4 h-4 shrink-0 accent-primary"
                 />
                 <span>{t('priceInfo')}</span>
               </label>
@@ -194,7 +194,7 @@ export default function ExportDialog({
                   onChange={(e) =>
                     setOptions({ ...options, includeStatus: e.target.checked })
                   }
-                  className="w-4 h-4 accent-primary"
+                  className="w-4 h-4 shrink-0 accent-primary"
                 />
                 <span>{t('statusDetails')}</span>
               </label>
@@ -206,7 +206,7 @@ export default function ExportDialog({
                   onChange={(e) =>
                     setOptions({ ...options, includeLocation: e.target.checked })
                   }
-                  className="w-4 h-4 accent-primary"
+                  className="w-4 h-4 shrink-0 accent-primary"
                 />
                 <span>{t('locationInfo')}</span>
               </label>
@@ -218,7 +218,7 @@ export default function ExportDialog({
                   onChange={(e) =>
                     setOptions({ ...options, includeDetails: e.target.checked })
                   }
-                  className="w-4 h-4 accent-primary"
+                  className="w-4 h-4 shrink-0 accent-primary"
                 />
                 <span>{t('detailInfo')}</span>
               </label>
@@ -230,7 +230,7 @@ export default function ExportDialog({
                   onChange={(e) =>
                     setOptions({ ...options, includeFiles: e.target.checked })
                   }
-                  className="w-4 h-4 accent-primary"
+                  className="w-4 h-4 shrink-0 accent-primary"
                 />
                 <span>{t('filesInfo')}</span>
               </label>

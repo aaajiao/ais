@@ -354,8 +354,37 @@ describe('layoutTerminal', () => {
       expect(lines.map((l) => l.length)).toEqual([50, 50]);
     }
     const [first] = textOf(50);
-    expect(first[0]).toMatch(/^AAJ-2017-001 {2}1\/3 {2}sold .* CNY 125,800$/);
-    expect(first[1]).toMatch(/^2017 {2}Digital Printing {2}Tabula Rasa/);
+    expect(first[0]).toMatch(/^AAJ-2017-001 {2}sold +1\/3 +CNY 125,800$/);
+    expect(first[1]).toMatch(/^2017 +Digital Printing {2}Tabula Rasa/);
+  });
+
+  it('两行共用一组列：编号 / 年份、状态 / 类型、版数 / 位置上下对齐', () => {
+    // 91 = Duo 内屏竖放，49 = 外屏，45 = 360px 的手机
+    for (const available of [91, 50, 49, 45]) {
+      const { lines } = layoutTerminal(rows, available);
+      const starts = lines.map((line) => {
+        let x = 0;
+        return line.map(({ width }) => {
+          const start = x;
+          x += width + layoutTerminal(rows, available).gap;
+          return start;
+        });
+      });
+      expect(lines[0].map((c) => c.column)).toEqual(['inv', 'status', 'edition', 'price']);
+      expect(lines[1].map((c) => c.column)).toEqual(['year', 'type', 'location']);
+      expect(starts[0].slice(0, 3)).toEqual(starts[1]);
+    }
+  });
+
+  it('列间距从 2 减到 1，再不够才截断类型；状态和价格不截', () => {
+    // 12 + 16 + 3 + 11 = 42，加 3 个列间距
+    expect(layoutTerminal(rows, 48).gap).toBe(2);
+    expect(layoutTerminal(rows, 47).gap).toBe(1);
+    expect(textOf(45)[0][1]).toContain('Digital Printing');
+    const [narrow] = textOf(42);
+    expect(narrow[1]).toContain('Digital Prin…');
+    expect(narrow[0]).toMatch(/^AAJ-2017-001 sold +1\/3 CNY 125,800$/);
+    expect(layoutTerminal(rows, 42).overflows).toBe(false);
   });
 
   it('缺失的字段显示 ─，不留空', () => {

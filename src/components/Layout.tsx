@@ -241,7 +241,7 @@ export default function Layout() {
           <div>
             {/* 移动端顶部工具栏 (iPhone + iPad 竖屏)。放在滚动区里，往下滑就跟内容一起走 */}
             {!isChatPage && (
-              <header data-app-bar className="lg:hidden flex items-center justify-between px-4 h-[var(--spacing-header-mobile)] shrink-0 border-b border-border">
+              <header data-app-bar className="lg:hidden relative z-30 bg-background flex items-center justify-between clock-row h-[var(--spacing-header-mobile)] shrink-0 border-b border-border">
                 <h1 className="text-lg font-bold tracking-tight">{t('appTitle', { artistName })}</h1>
                 <div className="flex items-center gap-2">
                   <LanguageSwitcher />
@@ -271,10 +271,12 @@ export default function Layout() {
         )}
       </div>
 
-      {/* 移动端底部导航 (iPhone + iPad 竖屏)。往下滑时收起，见 useAutoHideNav */}
+      {/* 移动端底部导航 (iPhone + iPad 竖屏)。往下滑时收起，见 useAutoHideNav。
+          底色跟页面一样：iPhone Duo 外屏右边有一栏归系统管，系统用页面背景色填它，
+          导航换个底色就会在那一栏前面断开 */}
       <nav
         data-nav-bar
-        className="lg:hidden fixed bottom-0 left-0 right-0 bg-card border-t border-border flex justify-around pt-2 pb-[var(--spacing-nav-inset)] short:pt-0 pl-[var(--safe-area-left)] pr-[var(--safe-area-right)] z-50 transition-transform duration-200 motion-reduce:transition-none nav-hidden:translate-y-full"
+        className="lg:hidden fixed bottom-0 left-0 right-0 bg-background border-t border-border flex pt-2 pb-[var(--spacing-nav-inset)] short:pt-0 pl-[var(--safe-area-left)] pr-[var(--safe-area-right)] z-40 transition-transform duration-200 motion-reduce:transition-none nav-hidden:translate-y-full"
       >
         {MOBILE_TABS.map(({ to, label, icon: Icon, end }) => (
           <NavLink
@@ -283,13 +285,13 @@ export default function Layout() {
             end={end}
             onClick={(e) => handleTabClick(e, to)}
             className={({ isActive }) =>
-              `flex flex-col short:flex-row items-center short:gap-2 py-2 short:py-0 short:min-h-11 px-4 min-w-[60px] ${isActive ? 'text-foreground' : 'text-muted-foreground'}`
+              `flex-1 min-w-0 flex flex-col short:flex-row items-center justify-center short:gap-2 py-2 short:py-0 short:min-h-11 ${isActive ? 'text-foreground' : 'text-muted-foreground'}`
             }
           >
             {({ isActive }) => (
               <>
                 <Icon className="w-5 h-5" fill={isActive ? 'currentColor' : 'none'} />
-                <span className="text-xs mt-1 short:mt-0 uppercase tracking-wider">{t(label)}</span>
+                <span className="text-[11px] leading-4 mt-1 short:mt-0 uppercase tracking-wide">{t(label)}</span>
               </>
             )}
           </NavLink>

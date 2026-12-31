@@ -208,7 +208,7 @@ function CreateLinkDialog({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pb-[--spacing-modal-bottom]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center modal-pad">
       {/* 背景遮罩 */}
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
 
@@ -389,7 +389,7 @@ export default function Links() {
   // 加载状态
   if (isLoading) {
     return (
-      <div className="p-6">
+      <div className="p-4 lg:p-6">
         <div className="animate-pulse space-y-4">
           <div className="h-8 w-48 bg-muted rounded"></div>
           <div className="h-4 w-64 bg-muted rounded"></div>
@@ -404,12 +404,13 @@ export default function Links() {
   }
 
   return (
-    <div className="p-6 pb-[var(--spacing-nav-bottom)] lg:pb-6">
+    <div className="p-4 lg:p-6 pb-[var(--spacing-nav-bottom)] lg:pb-6">
       {/* 页面标题 */}
-      <div className="flex items-center justify-between mb-2">
-        <div>
+      <div className="flex max-sm:flex-wrap items-center justify-between gap-x-4 clock-title mb-2">
+        {/* 手机上 contents：标题和按钮同一行，说明另起一行 */}
+        <div className="max-sm:contents">
           <h1 className="text-page-title">{t('title')}</h1>
-          <p className="text-muted-foreground mt-1">{t('subtitle')}</p>
+          <p className="text-muted-foreground mt-1 max-sm:order-1 max-sm:w-full">{t('subtitle')}</p>
         </div>
         <Button onClick={() => setShowCreateDialog(true)}>
           <Plus />

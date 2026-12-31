@@ -86,7 +86,7 @@ export default function EditionSelector({
             name="editionMode"
             checked={mode === 'all'}
             onChange={() => onModeChange('all')}
-            className="w-4 h-4 accent-primary"
+            className="w-4 h-4 shrink-0 accent-primary"
           />
           <span>{t('selector.allEditions', { count: editions.length })}</span>
         </label>
@@ -103,7 +103,7 @@ export default function EditionSelector({
             name="editionMode"
             checked={mode === 'selected'}
             onChange={() => onModeChange('selected')}
-            className="w-4 h-4 accent-primary"
+            className="w-4 h-4 shrink-0 accent-primary"
           />
           <span>{t('selector.selectSpecific')}</span>
         </label>
@@ -149,7 +149,7 @@ export default function EditionSelector({
                   type="checkbox"
                   checked={selectedIds.includes(edition.id)}
                   onChange={() => toggleEdition(edition.id)}
-                  className="w-4 h-4 accent-primary"
+                  className="w-4 h-4 shrink-0 accent-primary"
                 />
                 <StatusIndicator status={edition.status} size="sm" />
                 <span className="font-medium">{formatEditionNumber(edition)}</span>

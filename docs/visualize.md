@@ -266,9 +266,16 @@ URL state：`?sel=artwork:UUID`（key=`sel`，value `${kind}:${id}`）。解析�
 - **box-drawing 装饰对 SR 隐藏**：分组标题 `╭─ status: sold (5) ╮` 中 `╭─` / `─╮` 属于纯装饰，直接 read out 会变成 "line drawings light arc down and right"。包成 `<span aria-hidden="true">` 后用 `<span role="heading" aria-level={3} aria-label="status: sold (5 items)">` 提供人类可读总结。`separator` 横线同理 aria-hidden。
 - **列宽由 `layoutTerminal` 按能放下多少个字符算，7 列始终都在**：
   - 放得下就一行。位置列太长时先截断它（最短 30 字符）。
-  - 还放不下（Duo 外屏、普通手机竖放）改成两行：编号 / 版数 / 状态 / 价格一行，年份 / 类型 / 位置一行，表头也是两行。
+  - 还放不下（Duo 外屏和内屏竖放、普通手机竖放）改成两行，**两行共用一组列**，上下对得齐：
+    ```
+    INV           STATUS            ED                    PRICE
+    YEAR          TYPE              LOCATION
+    ```
+    状态和类型差不多长（`in_production` / `Digital Printing`），所以叠在一起；版数很短，放在位置上面。换成编号 / 版数 / 状态的话，外屏一行要 58 个字符，放不下。先把列间距从 2 减到 1，再不够才截断类型。
   - 连两行都放不下才横向滚动。
   - 可用宽度量 `<pre>` 外面的空 `<div>`，**不要量 `<pre>` 自己**：横向滚动时它会被内容撑宽，量出来又"放得下"，两种排版每一帧来回切，屏幕一直闪。
+  - 表格占满容器时，不够一个字符的零头摊进 `letter-spacing`，右边距才和左边一样宽。
+  - 横线（列名下、表尾、分组标题）**多写一些再按宽度裁掉，不要数字符**：Space Mono 里没有 `─`，浏览器拿别的字体顶替，宽度不一样，数字符会短一截。横线的字距归零，否则一格一格断开。
   - 字宽用一把 100ch 的尺子量，不要写死像素。字号手机 11px、电脑 12px。不要为了塞下更多而再缩小字号，也不要隐藏列。
 - **表头固定英文 ASCII（`TERMINAL_HEADER`）**：中文字符在等宽字体里占两格，`padEnd` 按一格算会错位。表头吸顶。
 - **行高**：手机单行 30px、两行 44px。单行不到 44px 是有意的：整行都是触控区，再高一屏就看不到几行了。
@@ -381,8 +388,8 @@ URL state：`?sel=artwork:UUID`（key=`sel`，value `${kind}:${id}`）。解析�
 | `useAuth.test.tsx` / `queryClient.test.ts` / `cachedOnError.test.tsx` | 9 / 3 / 2 — 断网、慢网、重新联网重取、断网登出、换人清缓存 / 断网直接报错 / 有缓存时不显示错误页 |
 | `strataUtils.test.ts` | 72 — year 解析 / swimlane 分组 + 排序 / `(untyped)` 处理 / 高度 log scale / stack 满了水平蔓延 / `buildLaneStats`（ownership 4 桶 + degenerate OR / edition 链聚合 / yearSpan 空与非空 / untyped 保留 / 兜底 held） |
 | `marketsUtils.test.ts` | 43 — `spreadDots` / `layoutMarkets` / 过滤 sold/有价 / 中位数 / 半径归一化 / 边界 / `filterSalesByDateCutoff`（M1）/ `getSalesWithoutPrice`（M2）/ `buildActivityHistogram`（M1.5 优化：年/月 kind 切换 / 连续空桶 / 同 bin 多命中累加 / maxCount / minISO maxISO） |
-| `terminalUtils.test.ts` | 36 — `layoutTerminal` / `formatRecord` / inventory 自然排序 / edition label 4 种 / location 拼接 / group 分桶 / markets line |
-| `TerminalView.test.tsx` | 15 — 量外框不量 `<pre>` / 行 role=button + tabIndex / 点击 navigate / 键盘 Enter+Space / 其他键不触发 / 分组 heading + aria-hidden 装饰 / 说明和 `$` 只出现一次 / ASCII 表头 / 返回后分组还在 / row.id 防御 / separator 对 SR 隐藏 / Phase 2 selection row highlight（M3a）/ Phase 2 null 不渲染（M3a） |
+| `terminalUtils.test.ts` | 38 — `layoutTerminal`（含两行共用列） / `formatRecord` / inventory 自然排序 / edition label 4 种 / location 拼接 / group 分桶 / markets line |
+| `TerminalView.test.tsx` | 16 — 零头摊进字距、横线按宽度裁 / 量外框不量 `<pre>` / 行 role=button + tabIndex / 点击 navigate / 键盘 Enter+Space / 其他键不触发 / 分组 heading + aria-hidden 装饰 / 说明和 `$` 只出现一次 / ASCII 表头 / 返回后分组还在 / row.id 防御 / separator 对 SR 隐藏 / Phase 2 selection row highlight（M3a）/ Phase 2 null 不渲染（M3a） |
 | `useVisualizationSelection.test.tsx` | 13 — parseSelectionParam null / 空 / artwork / 未知 kind / 无冒号 / 空 id / serializeSelection / hook 无 sel = null / hook 解析 sel / hook setSelection 写 URL / setSelection(null) 删 URL / isSelected / 非法 sel fallback（M3a） |
 | `diasporaUtils.test.ts` | 92 — 节点关联 / 中心选择 tie-breaker / 同心环布局 / 边聚合 / tracked stat / `getGhostNodes`（M2 @deprecated）/ `buildConstellation`（M6 + firstSaleDate）/ `layoutConstellation` time-spiral（R 80/260/300 v1.6.x 第三轮放大 + **viewBox 1200×680 / center (600, 340) / ASPECT_X=1.55 椭圆化 v1.6.x 第四轮**）/ **phyllotaxis 黄金角 angle 分配（v1.6.x 第二轮）+ 碰撞推开（密集 fixture 所有 chord ≥ r_a+r_b-1，v1.6.x 第三轮加力 step 0.10 / iters 16 / pad 6 / 第四轮 chord 计算用 stretched x）** / `getNodeVisual`（含 v1.6.x 第二轮 anonymous r=3.5 + opacity=0.55）/ `generateOrganicPath`（v1.6.x 第六/七轮：6 段 Catmull-Rom C cubic + ±40% + FNV-1a hash，max/min ratio ≥3/5 > 1.5 **+ 至少 1 个 > 1.8 防 hash silent degradation**）/ **`buildGhostEditions`** / **`layoutGhostRing`（**R=320 默认 v1.6.x 第八轮 340→320 修顶部出 viewBox bug** + 椭圆化 x 拉伸 / -π/2 起点 12 点钟落 (cx, cy-r) / ellipse 不变量 ((x-cx)/(r·ASPECT_X))²+((y-cy)/r)²=1）** / `namedNodeRadius`（legacy @deprecated） |
 | `DiasporaView.test.tsx` | 51 — 初始状态 / hover 预览 / hover 离开 / click pin / edition 行跳转 / view all 跳转 / 二次 click 取消 pin / 切换 pin / pin 时 hover 不干扰 / 空数据 / aria-pressed / 键盘 Enter / 长名 SVG `<title>` / pin 卡片 stopPropagation / spy stopPropagation / **per-edition ghost circle 渲染 + 空心 stroke-only + click navigate + Enter/Space 键盘 navigate（v1.6.x 第二轮 ghost editions inbox）/ legend 含 anonymous + untracked chip（v1.6.x 第二轮）/ stat 区 untrackedHint 文案（v1.6.x 第二轮）/ 无 ghost 时不渲染 hint（v1.6.x 第二轮）/ Legend 5 个 type chip 用 `<svg><path>` organic blob 渲染（149dbd1）/ Legend 不含裸 "type" 字符串（45c8d9d anti-regression）/ Ghost ring 顶节点 cy-r ≥ 0 不出 viewBox（763f26f 守护）** / Constellation artist / location / named_private / anonymous nodes（M6）/ Phase 2 selection ring × 3（M3a）/ private_collection inner stroke ring（v1.6）/ label radial anchor phyllotaxis 角度切换（v1.6.x 第二轮）/ dated+undated location 都渲染（v1.6）/ **organic blob 节点 / anonymous dots r=3.5（v1.6.x 第二轮升级）/ anonymous `<title>` 暴露 sale_date / anonymous click → navigate + Enter/Space 键盘 navigate（v1.6.x 第三轮可点击 inbox）** |

@@ -21,7 +21,6 @@ import {
   type GroupBy,
   type TerminalRow,
 } from './terminalUtils';
-import { estimateTextWidth, truncateToWidth } from './svgText';
 import { ViewDescription, ViewHeader } from './ViewHeader';
 
 export interface TerminalViewProps {
@@ -36,8 +35,6 @@ export interface TerminalViewProps {
 }
 
 const DASH = '─';
-/** 估宽函数按 em 算，等宽西文一个字符 0.6em */
-const CHAR_EM = 0.6;
 
 const GROUP_BY_OPTIONS: GroupBy[] = ['none', 'status', 'year', 'location'];
 
@@ -77,7 +74,23 @@ export default function TerminalView({
       : null;
   const layout = useMemo(() => layoutTerminal(rows, available), [rows, available]);
   const isStacked = layout.lines.length > 1;
-  const separator = DASH.repeat(layout.width);
+
+  // 表格占满容器时，把不够一个字符的零头摊进字距，右边距才和左边一样宽
+  const fills = layout.width === available;
+  const tracking = fills ? area.width / layout.width - ruler.width / 100 : 0;
+  const tableWidth = fills ? undefined : `${layout.width}ch`;
+  // Space Mono 没有 ─，浏览器拿别的字体顶替，宽度不一样。所以横线多写一些，再按表格的
+  // 宽度裁掉，不能数字符。字距也要归零，否则一格一格断开
+  const dashes = DASH.repeat(Math.ceil(layout.width * 1.3));
+  const separator = (
+    <span
+      aria-hidden="true"
+      className="block overflow-hidden tracking-normal text-muted-foreground"
+      style={{ width: tableWidth }}
+    >
+      {dashes}
+    </span>
+  );
 
   const fetchedAtFormatted = useMemo(() => {
     try {
@@ -95,24 +108,24 @@ export default function TerminalView({
     // status 分组的 key 是 DB enum，走 status 翻译；year / location 是用户数据原样显示
     const groupLabel = t(`terminal.groupBy.${groupBy}`);
     const displayKey = groupBy === 'status' ? tStatus(key) : key;
-    const suffix = ` (${count}) `;
-    // 汉字比两个等宽字符窄一点，按实际宽度补横线，右上角才对得齐
-    const room = (layout.width - 3 - suffix.length) * CHAR_EM;
-    const label = truncateToWidth(` ${groupLabel}: ${displayKey}`, room, 1) + suffix;
-    const fill = Math.max(
-      0,
-      Math.floor(layout.width - 3 - estimateTextWidth(label, 1) / CHAR_EM)
-    );
+    // 横线填满标题和右上角之间的空隙。汉字不等于两个等宽字符，数字符是对不齐的
     return (
       <span
         role="heading"
         aria-level={3}
         aria-label={`${groupLabel}: ${displayKey} (${count})`}
-        className="text-muted-foreground"
+        className="flex text-muted-foreground"
+        style={{ width: tableWidth }}
       >
-        <span aria-hidden="true">{'╭─'}</span>
-        <span aria-hidden="true">{label}</span>
-        <span aria-hidden="true">{DASH.repeat(fill) + '╮'}</span>
+        <span aria-hidden="true" className="shrink-0 tracking-normal">{'╭─'}</span>
+        <span aria-hidden="true" className="min-w-0 truncate whitespace-pre">
+          {` ${groupLabel}: ${displayKey}`}
+        </span>
+        <span aria-hidden="true" className="shrink-0">{` (${count}) `}</span>
+        <span aria-hidden="true" className="w-0 grow overflow-hidden tracking-normal">
+          {dashes}
+        </span>
+        <span aria-hidden="true" className="shrink-0 tracking-normal">╮</span>
       </span>
     );
   };
@@ -221,6 +234,7 @@ export default function TerminalView({
             'relative font-mono text-[11px] leading-4 lg:text-xs lg:leading-relaxed bg-muted/10 p-2 lg:p-4',
             layout.overflows && 'w-max min-w-full'
           )}
+          style={{ letterSpacing: tracking ? `${tracking}px` : undefined }}
         >
           <span
             ref={rulerRef}
@@ -239,16 +253,13 @@ export default function TerminalView({
           <span
             className={cn(
               'block bg-background -mx-2 px-2 lg:-mx-4 lg:px-4 pt-1',
-              !layout.overflows && 'sticky top-[45px] lg:top-0 z-10'
+              !layout.overflows && 'sticky top-[calc(var(--spacing-sticky-top)+45px)] lg:top-0 z-10'
             )}
           >
             <span className="text-foreground font-bold uppercase">
               {formatRecord(TERMINAL_HEADER, layout)}
             </span>
-            {'\n'}
-            <span className="text-muted-foreground" aria-hidden="true">
-              {separator}
-            </span>
+            {separator}
           </span>
 
           {groups.map((group, gi) => (
@@ -257,7 +268,6 @@ export default function TerminalView({
                 <>
                   {'\n'}
                   {renderGroupHeader(group.key, group.rows.length)}
-                  {'\n'}
                 </>
               )}
               {group.rows.map((row, ri) => renderRow(row, row.id || `${group.key}-${ri}`))}
@@ -265,10 +275,8 @@ export default function TerminalView({
           ))}
 
           {'\n'}
-          <span className="text-muted-foreground" aria-hidden="true">
-            {separator}
-          </span>
-          {'\n\n'}
+          {separator}
+          {'\n'}
           <span className="text-muted-foreground font-bold">{'$ '}</span>
           <span className="font-bold">{t('terminal.statPrompt')}</span>
           {'\n'}
