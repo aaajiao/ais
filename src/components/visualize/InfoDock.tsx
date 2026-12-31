@@ -21,7 +21,8 @@ export interface InfoDockProps {
  * - 桌面端：原来的信息条，待在文档流里。
  * - 移动端且有选中：`sticky bottom-0`，贴着底部导航。用 sticky 而不是 fixed，
  *   是因为它自己占位，滚到底时不会盖住最后几行；`<main>` 的 padding-bottom 已经
- *   让开了导航栏，所以 bottom 就是 0，不要再加 nav 高度。
+ *   让开了导航栏，所以 bottom 就是 0，不要再加 nav 高度。导航收起时 bottom 是负的，
+ *   正好抵掉那段 padding。
  *
  * 信息条是第一下点出来的，常常正好弹在手指下面。刚换选中的一小段时间里它不接触摸：
  * 双击的第二下要穿过去落在图上，不能变成点开某一行。
@@ -50,8 +51,12 @@ export function InfoDock({
         docked
           ? [
               'sticky bottom-0 z-20 -mx-4 px-4 pb-3 bg-background border-foreground',
+              // 底部导航收起时跟着落到屏幕底，让开 home indicator
+              'transition-[bottom] duration-200 motion-reduce:transition-none',
+              'nav-hidden:-bottom-[var(--spacing-nav-bottom)] nav-hidden:pb-[max(0.75rem,var(--safe-area-bottom))]',
               'max-h-[45dvh] overflow-y-auto overscroll-contain',
               'short:mx-0 short:w-[22rem] short:max-w-[50%] short:border short:max-h-[60dvh]',
+              'short:nav-hidden:-bottom-[var(--spacing-nav-height)] short:nav-hidden:pb-3',
               side === 'left' ? 'short:mr-auto' : 'short:ml-auto',
               settledKey !== dockKey && 'pointer-events-none',
             ]

@@ -10,7 +10,17 @@ import { MessageSquare, Sun, Moon, Home, Package, MessageCircle, Settings, Eye }
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import ChatSidebar from './ChatSidebar';
 import { useProfile } from '@/hooks/queries/useProfile';
+import { useAutoHideNav } from '@/hooks/useAutoHideNav';
 import { useMainScrollRestoration } from '@/hooks/useMainScrollRestoration';
+
+/** 手机底部导航。`end` 的那一项只在完全匹配时算当前页 */
+const MOBILE_TABS = [
+  { to: '/', label: 'home', icon: Home, end: true },
+  { to: '/artworks', label: 'artworks', icon: Package },
+  { to: '/visualize', label: 'visualize', icon: Eye },
+  { to: '/settings', label: 'settings', icon: Settings },
+  { to: '/chat', label: 'chat', icon: MessageCircle },
+];
 
 // 页面宽度配置
 type PageWidthConfig = {
@@ -64,15 +74,26 @@ export default function Layout() {
   const { artistName } = useProfile();
   const location = useLocation();
   const [chatSidebarOpen, setChatSidebarOpen] = useState(false);
+  const shellRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   useMainScrollRestoration(mainRef);
+  useAutoHideNav(mainRef, shellRef);
 
   const handleSignOut = async () => {
     await signOut();
   };
 
+  // 已经在这一页：先回到顶部，已经在顶部了才照常导航
+  const handleTabClick = (e: React.MouseEvent, to: string) => {
+    const main = mainRef.current;
+    if (location.pathname !== to || !main || main.scrollTop <= 0) return;
+    e.preventDefault();
+    main.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const isChatPage = location.pathname === '/chat';
   // 在对话页面隐藏侧边栏（避免重复）
-  const showChatSidebar = location.pathname !== '/chat';
+  const showChatSidebar = !isChatPage;
 
   // 获取当前页面的宽度配置
   const pageWidthConfig = useMemo(
@@ -81,25 +102,9 @@ export default function Layout() {
   );
 
   return (
-    <div className="h-dvh bg-background flex flex-col overflow-hidden pl-[var(--safe-area-left)] pr-[var(--safe-area-right)]">
+    <div ref={shellRef} className="h-dvh bg-background flex flex-col overflow-hidden pl-[var(--safe-area-left)] pr-[var(--safe-area-right)]">
       {/* 网络状态指示器 */}
       <NetworkIndicator />
-
-      {/* 移动端顶部工具栏 (iPhone + iPad 竖屏) */}
-      <header className="lg:hidden flex items-center justify-between px-4 h-[var(--spacing-header-mobile)] shrink-0 border-b border-border">
-        <h1 className="text-lg font-bold tracking-tight">{t('appTitle', { artistName })}</h1>
-        <div className="flex items-center gap-2">
-          <LanguageSwitcher />
-          <IconButton
-            variant="ghost"
-            size="sm"
-            label={resolvedTheme === 'dark' ? t('switchToLight') : t('switchToDark')}
-            onClick={toggleTheme}
-          >
-            {resolvedTheme === 'dark' ? <Sun /> : <Moon />}
-          </IconButton>
-        </div>
-      </header>
 
       {/* 桌面端顶部导航 (iPad 横屏 + 桌面) */}
       <header className="hidden lg:flex items-center justify-between px-6 py-4 border-b border-border">
@@ -231,8 +236,28 @@ export default function Layout() {
       <div className="flex-1 flex overflow-hidden">
         {/* 主内容区 */}
         <main ref={mainRef} className="flex-1 overflow-y-auto overflow-x-hidden pb-[var(--spacing-nav-bottom)] lg:pb-0 relative">
-          <div className={`${pageWidthConfig.maxWidth} ${pageWidthConfig.centered ? 'mx-auto' : ''}`}>
-            <Outlet />
+          {/* 只有这一个子元素：useMainScrollRestoration 靠它的高度变化判断内容长好了没有 */}
+          <div>
+            {/* 移动端顶部工具栏 (iPhone + iPad 竖屏)。放在滚动区里，往下滑就跟内容一起走 */}
+            {!isChatPage && (
+              <header className="lg:hidden flex items-center justify-between px-4 h-[var(--spacing-header-mobile)] shrink-0 border-b border-border">
+                <h1 className="text-lg font-bold tracking-tight">{t('appTitle', { artistName })}</h1>
+                <div className="flex items-center gap-2">
+                  <LanguageSwitcher />
+                  <IconButton
+                    variant="ghost"
+                    size="sm"
+                    label={resolvedTheme === 'dark' ? t('switchToLight') : t('switchToDark')}
+                    onClick={toggleTheme}
+                  >
+                    {resolvedTheme === 'dark' ? <Sun /> : <Moon />}
+                  </IconButton>
+                </div>
+              </header>
+            )}
+            <div className={`${pageWidthConfig.maxWidth} ${pageWidthConfig.centered ? 'mx-auto' : ''}`}>
+              <Outlet />
+            </div>
           </div>
         </main>
 
@@ -245,54 +270,29 @@ export default function Layout() {
         )}
       </div>
 
-      {/* 移动端底部导航 (iPhone + iPad 竖屏) */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-card border-t border-border flex justify-around pt-2 pb-[var(--spacing-nav-inset)] short:pt-0 pl-[var(--safe-area-left)] pr-[var(--safe-area-right)] z-50">
-        <NavLink
-          to="/"
-          end
-          className={({ isActive }) =>
-            `flex flex-col short:flex-row items-center short:gap-2 py-2 short:py-0 short:min-h-11 px-4 min-w-[60px] ${isActive ? 'text-foreground' : 'text-muted-foreground'}`
-          }
-        >
-          <Home className="w-5 h-5" fill={location.pathname === '/' ? 'currentColor' : 'none'} />
-          <span className="text-xs mt-1 short:mt-0 uppercase tracking-wider">{t('home')}</span>
-        </NavLink>
-        <NavLink
-          to="/artworks"
-          className={({ isActive }) =>
-            `flex flex-col short:flex-row items-center short:gap-2 py-2 short:py-0 short:min-h-11 px-4 min-w-[60px] ${isActive ? 'text-foreground' : 'text-muted-foreground'}`
-          }
-        >
-          <Package className="w-5 h-5" fill={location.pathname.startsWith('/artworks') ? 'currentColor' : 'none'} />
-          <span className="text-xs mt-1 short:mt-0 uppercase tracking-wider">{t('artworks')}</span>
-        </NavLink>
-        <NavLink
-          to="/visualize"
-          className={({ isActive }) =>
-            `flex flex-col short:flex-row items-center short:gap-2 py-2 short:py-0 short:min-h-11 px-4 min-w-[60px] ${isActive ? 'text-foreground' : 'text-muted-foreground'}`
-          }
-        >
-          <Eye className="w-5 h-5" fill={location.pathname.startsWith('/visualize') ? 'currentColor' : 'none'} />
-          <span className="text-xs mt-1 short:mt-0 uppercase tracking-wider">{t('visualize')}</span>
-        </NavLink>
-        <NavLink
-          to="/settings"
-          className={({ isActive }) =>
-            `flex flex-col short:flex-row items-center short:gap-2 py-2 short:py-0 short:min-h-11 px-4 min-w-[60px] ${isActive ? 'text-foreground' : 'text-muted-foreground'}`
-          }
-        >
-          <Settings className="w-5 h-5" fill={location.pathname === '/settings' ? 'currentColor' : 'none'} />
-          <span className="text-xs mt-1 short:mt-0 uppercase tracking-wider">{t('settings')}</span>
-        </NavLink>
-        <NavLink
-          to="/chat"
-          className={({ isActive }) =>
-            `flex flex-col short:flex-row items-center short:gap-2 py-2 short:py-0 short:min-h-11 px-4 min-w-[60px] ${isActive ? 'text-foreground' : 'text-muted-foreground'}`
-          }
-        >
-          <MessageCircle className="w-5 h-5" fill={location.pathname === '/chat' ? 'currentColor' : 'none'} />
-          <span className="text-xs mt-1 short:mt-0 uppercase tracking-wider">{t('chat')}</span>
-        </NavLink>
+      {/* 移动端底部导航 (iPhone + iPad 竖屏)。往下滑时收起，见 useAutoHideNav */}
+      <nav
+        data-nav-bar
+        className="lg:hidden fixed bottom-0 left-0 right-0 bg-card border-t border-border flex justify-around pt-2 pb-[var(--spacing-nav-inset)] short:pt-0 pl-[var(--safe-area-left)] pr-[var(--safe-area-right)] z-50 transition-transform duration-200 motion-reduce:transition-none nav-hidden:translate-y-full"
+      >
+        {MOBILE_TABS.map(({ to, label, icon: Icon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            onClick={(e) => handleTabClick(e, to)}
+            className={({ isActive }) =>
+              `flex flex-col short:flex-row items-center short:gap-2 py-2 short:py-0 short:min-h-11 px-4 min-w-[60px] ${isActive ? 'text-foreground' : 'text-muted-foreground'}`
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <Icon className="w-5 h-5" fill={isActive ? 'currentColor' : 'none'} />
+                <span className="text-xs mt-1 short:mt-0 uppercase tracking-wider">{t(label)}</span>
+              </>
+            )}
+          </NavLink>
+        ))}
       </nav>
     </div>
   );

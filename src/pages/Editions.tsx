@@ -98,7 +98,9 @@ export default function Editions() {
     error,
     hasNextPage,
     virtualizer,
-    parentRef,
+    listRef,
+    rowOffset,
+    scrollToTop,
   } = useInfiniteVirtualList<EditionWithDetails>({
     queryKey: queryKeys.editions.infinite(filters),
     queryFn,
@@ -118,9 +120,9 @@ export default function Editions() {
       }
       setSearchParams(next);
       // Reset scroll position
-      parentRef.current?.scrollTo(0, 0);
+      scrollToTop();
     },
-    [setFilter, searchParams, setSearchParams, parentRef]
+    [setFilter, searchParams, setSearchParams, scrollToTop]
   );
 
   // 清除位置筛选 —— 保留 status / search 其他参数
@@ -128,16 +130,16 @@ export default function Editions() {
     const next = new URLSearchParams(searchParams);
     next.delete('locationId');
     setSearchParams(next);
-    parentRef.current?.scrollTo(0, 0);
-  }, [searchParams, setSearchParams, parentRef]);
+    scrollToTop();
+  }, [searchParams, setSearchParams, scrollToTop]);
 
   // 清除 buyer 筛选 —— 同 location 模式
   const handleClearBuyerName = useCallback(() => {
     const next = new URLSearchParams(searchParams);
     next.delete('buyerName');
     setSearchParams(next);
-    parentRef.current?.scrollTo(0, 0);
-  }, [searchParams, setSearchParams, parentRef]);
+    scrollToTop();
+  }, [searchParams, setSearchParams, scrollToTop]);
 
   // 格式化版本号
   const formatEditionNumber = (edition: EditionWithDetails): string => {
@@ -191,7 +193,7 @@ export default function Editions() {
   }
 
   return (
-    <div className="p-6 flex flex-col h-[calc(100dvh-var(--spacing-chrome-mobile))] lg:h-[calc(100dvh-var(--spacing-chrome-desktop))]">
+    <div className="p-6 flex flex-col lg:h-[calc(100dvh-var(--spacing-chrome-desktop))]">
       <h1 className="text-page-title mb-6 xl:mb-8">{t('title')}</h1>
 
       {/* 位置过滤 active chip —— 从位置页跳转过来时显示，点 × 清除 */}
@@ -258,9 +260,8 @@ export default function Editions() {
 
       {/* 虚拟滚动列表 */}
       <div
-        ref={parentRef}
-        className="flex-1 overflow-y-auto overflow-x-hidden"
-        style={{ contain: 'strict' }}
+        ref={listRef}
+        className="lg:flex-1 lg:overflow-y-auto lg:overflow-x-hidden lg:[contain:strict]"
       >
         {flattenedItems.length === 0 && !isLoading ? (
           <div className="bg-card border border-border rounded-xl p-8 text-center text-muted-foreground">
@@ -289,7 +290,7 @@ export default function Editions() {
                       top: 0,
                       left: 0,
                       width: '100%',
-                      transform: `translateY(${virtualRow.start}px)`,
+                      transform: `translateY(${virtualRow.start - rowOffset}px)`,
                     }}
                   >
                     <ListEndIndicator
@@ -313,7 +314,7 @@ export default function Editions() {
                     top: 0,
                     left: 0,
                     width: '100%',
-                    transform: `translateY(${virtualRow.start}px)`,
+                    transform: `translateY(${virtualRow.start - rowOffset}px)`,
                   }}
                 >
                   <Link
