@@ -94,7 +94,6 @@ vi.mock('@/hooks/useInfiniteVirtualList', async () => {
         },
         listRef: () => {},
         rowOffset: 0,
-        scrollToTop: vi.fn(),
         fetchNextPage: vi.fn(),
         refetch: refetchMock,
       };

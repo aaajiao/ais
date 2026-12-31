@@ -48,8 +48,6 @@ export interface UseInfiniteVirtualListReturn<T> {
   rowOffset: number;
 
   // Actions
-  /** 电脑上把列表滚回顶部。手机上不动：`<main>` 归 useMainScrollRestoration 管 */
-  scrollToTop: () => void;
   fetchNextPage: () => void;
   refetch: () => void;
 }
@@ -193,14 +191,16 @@ export function useInfiniteVirtualList<T>({
   useEffect(() => {
     const switched = previousScroller.current && scroller && previousScroller.current !== scroller;
     previousScroller.current = scroller;
-    const index = switched
-      ? flattenedItems.findIndex((item) => item.key === topRow.current)
-      : -1;
-    if (index < 0) return;
+    if (!switched) return;
+    const index = flattenedItems.findIndex((item) => item.key === topRow.current);
     // 等 rowOffset 量好
-    const frame = requestAnimationFrame(() =>
-      virtualizer.scrollToIndex(index, { align: 'start' })
-    );
+    const frame = requestAnimationFrame(() => {
+      if (index >= 0) return virtualizer.scrollToIndex(index, { align: 'start' });
+      // 还在顶部：新容器可能留着上一次转屏时的位置，要清掉。WebKit 关掉再打开 overflow 后
+      // 画面停在旧位置，内部却当自己在 0，直接滚到 0 没有反应，先挪 1px
+      scroller.scrollTo(0, 1);
+      scroller.scrollTo(0, 0);
+    });
     return () => cancelAnimationFrame(frame);
     // 只在换容器时跑；列表内容变化不该动滚动位置
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -247,9 +247,15 @@ export function useInfiniteVirtualList<T>({
     handleScroll();
   }, [virtualItems, handleScroll]);
 
-  const scrollToTop = useCallback(() => {
+  // 换了筛选（点 chip、改搜索词、返回）就从头看。手机上不动：`<main>` 归
+  // useMainScrollRestoration 管
+  const queryId = JSON.stringify(queryKey);
+  const shownQuery = useRef(queryId);
+  useEffect(() => {
+    if (shownQuery.current === queryId) return;
+    shownQuery.current = queryId;
     if (!isCompact) list?.scrollTo(0, 0);
-  }, [isCompact, list]);
+  }, [queryId, isCompact, list]);
 
   return {
     items,
@@ -262,7 +268,6 @@ export function useInfiniteVirtualList<T>({
     virtualizer,
     listRef,
     rowOffset,
-    scrollToTop,
     fetchNextPage,
     refetch,
   };

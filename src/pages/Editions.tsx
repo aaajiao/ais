@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useMemo, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
@@ -55,7 +55,10 @@ export default function Editions() {
 
   // 跟着历史记录走：返回时滚动位置会恢复，列表内容也得还是那一份
   const [searchQuery, setSearchQuery] = useHistoryState('search', '');
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(searchQuery);
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useHistoryState(
+    'debounced-search',
+    searchQuery
+  );
 
   // Status counts for filter tabs
   const { data: statusCounts } = useEditionStatusCounts();
@@ -101,7 +104,6 @@ export default function Editions() {
     virtualizer,
     listRef,
     rowOffset,
-    scrollToTop,
   } = useInfiniteVirtualList<EditionWithDetails>({
     queryKey: queryKeys.editions.infinite(filters),
     queryFn,
@@ -119,10 +121,8 @@ export default function Editions() {
         next.delete('status');
       }
       setSearchParams(next);
-      // Reset scroll position
-      scrollToTop();
     },
-    [searchParams, setSearchParams, scrollToTop]
+    [searchParams, setSearchParams]
   );
 
   // 清除位置筛选 —— 保留 status / search 其他参数
@@ -130,16 +130,14 @@ export default function Editions() {
     const next = new URLSearchParams(searchParams);
     next.delete('locationId');
     setSearchParams(next);
-    scrollToTop();
-  }, [searchParams, setSearchParams, scrollToTop]);
+  }, [searchParams, setSearchParams]);
 
   // 清除 buyer 筛选 —— 同 location 模式
   const handleClearBuyerName = useCallback(() => {
     const next = new URLSearchParams(searchParams);
     next.delete('buyerName');
     setSearchParams(next);
-    scrollToTop();
-  }, [searchParams, setSearchParams, scrollToTop]);
+  }, [searchParams, setSearchParams]);
 
   // 格式化版本号
   const formatEditionNumber = (edition: EditionWithDetails): string => {

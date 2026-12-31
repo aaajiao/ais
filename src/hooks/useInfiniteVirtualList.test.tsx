@@ -1,7 +1,7 @@
 /** 滚动容器：手机上是 <main>（标题和筛选跟着滚走），电脑上是列表自己 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, screen, waitFor } from '@testing-library/react';
-import { useEffect } from 'react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { useEffect, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { renderWithClient } from '@/test/test-utils';
 import { mockViewport } from '@/test/viewport';
@@ -13,17 +13,18 @@ const LIST_TOP = 230;
 /** 滚动容器已经滚了多远 */
 let scrolled = 30;
 
-let scrollToTop = () => {};
+let setFilter: (filter: string) => void;
 function List() {
-  const { items, listRef, virtualizer, rowOffset, scrollToTop: toTop } = useInfiniteVirtualList({
-    queryKey: ['rows'],
+  const [filter, set] = useState('all');
+  const { items, listRef, virtualizer, rowOffset } = useInfiniteVirtualList({
+    queryKey: ['rows', filter],
     queryFn: async () => ({ data: ROWS, nextCursor: null, hasMore: false }),
     getItemId: (row) => row.id,
     estimateSize: () => 100,
   });
   useEffect(() => {
-    scrollToTop = toTop;
-  });
+    setFilter = set;
+  }, []);
   return (
     <main>
       <div>
@@ -50,8 +51,16 @@ const show = async () => {
   await waitFor(() => screen.getByText('row-0'));
 };
 
+/** 换到另一个筛选再换回来：回来那次有缓存，列表元素不会重新挂载 */
+const switchFilterAndBack = async () => {
+  act(() => setFilter('sold'));
+  await waitFor(() => screen.getByText('row-0'));
+  scrollTo.mockClear();
+  act(() => setFilter('all'));
+};
+const scrollTo = vi.fn();
+
 describe('useInfiniteVirtualList 的滚动容器', () => {
-  const scrollTo = vi.fn();
   beforeEach(() => {
     scrollTo.mockReset();
     scrolled = 30;
@@ -82,9 +91,8 @@ describe('useInfiniteVirtualList 的滚动容器', () => {
     expect(first.dataset.start).toBe('0');
     expect(screen.getByText('row-1').dataset.start).toBe('100');
     // <main> 的位置归 useMainScrollRestoration 管，列表不能动它
-    scrollTo.mockClear();
-    scrollToTop();
-    expect(scrollTo).not.toHaveBeenCalled();
+    await switchFilterAndBack();
+    expect(scrollTo).not.toHaveBeenCalledWith('MAIN', 0, 0);
   });
 
   it('跨过 1024px 换滚动容器：最上面那一行带过去', async () => {
@@ -98,22 +106,34 @@ describe('useInfiniteVirtualList 的滚动容器', () => {
           removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
         }) as unknown as MediaQueryList
     );
+    const turn = (to: boolean) => {
+      wide = to;
+      act(() => listeners.forEach((listener) => listener()));
+    };
     scrolled = LIST_TOP + 350; // 第 4 行（row-3）露出下半截
     await show();
     await waitFor(() => expect(screen.getByText('row-3').dataset.start).toBe('300'));
     scrolled = 0; // 新容器从头开始
-    wide = true;
-    act(() => listeners.forEach((listener) => listener()));
+    turn(true);
     await waitFor(() =>
       expect(scrollTo).toHaveBeenLastCalledWith('DIV', expect.objectContaining({ top: 300 }))
     );
+
+    // 转回去、回到顶部，再转过来：列表还留着刚才的 300，要清掉
+    turn(false);
+    await waitFor(() => expect(scrollTo.mock.lastCall?.[0]).toBe('MAIN'));
+    scrolled = 0;
+    fireEvent.scroll(screen.getByRole('main'));
+    scrollTo.mockClear();
+    turn(true);
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith('DIV', 0, 0));
   });
 
-  it('电脑：列表自己滚', async () => {
+  it('电脑：列表自己滚，换筛选从头看', async () => {
     mockViewport({ compact: false });
     await show();
     expect(screen.getByText('row-0').dataset.raw).toBe('0');
-    scrollToTop();
-    expect(scrollTo).toHaveBeenLastCalledWith('DIV', 0, 0);
+    await switchFilterAndBack();
+    expect(scrollTo).toHaveBeenCalledWith('DIV', 0, 0);
   });
 });
