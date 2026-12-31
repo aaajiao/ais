@@ -12,6 +12,7 @@ import { useArtworkTypes } from '@/hooks/queries/useArtworkTypes';
 import { useEditionsByArtwork } from '@/hooks/queries/useEditions';
 import ExportDialog from '@/components/export/ExportDialog';
 import { Button } from '@/components/ui/button';
+import { PageActions } from '@/components/ui/PageActions';
 import { ArtworkImage, ImageCard, ImageCardSkeleton } from '@/components/ui/ArtworkImage';
 import { Download, Pencil } from 'lucide-react';
 import {
@@ -319,7 +320,7 @@ export default function ArtworkDetail() {
 
       {/* 底部操作栏 - 非编辑模式时显示 */}
       {!isEditing && (
-        <div data-nav-bar className="max-lg:transition-transform max-lg:duration-200 motion-reduce:transition-none nav-hidden:translate-y-[calc(100%+var(--spacing-nav-bottom))] fixed bottom-[var(--spacing-nav-bottom)] left-0 right-0 lg:bottom-0 lg:static lg:mt-6 bg-background lg:bg-card border-t lg:border border-border p-4 max-lg:pl-[calc(1rem+var(--safe-area-left))] max-lg:pr-[calc(1rem+var(--safe-area-right))] short:py-2 lg:rounded-xl flex gap-3 lg:justify-end z-30">
+        <PageActions>
           <Button
             variant="secondary"
             onClick={() => setShowExportDialog(true)}
@@ -332,7 +333,7 @@ export default function ArtworkDetail() {
             <Pencil />
             <span>{t('editArtwork')}</span>
           </Button>
-        </div>
+        </PageActions>
       )}
     </div>
   );

@@ -6,6 +6,8 @@
    必须限定 landscape —— Duo 外屏竖放只有 678px 高，光看高度会误伤。
    条件与 src/hooks/useMediaQuery.ts 的 useIsShort 保持一致。 */
 @custom-variant short (@media (max-width: 1023.98px) and (max-height: 700px) and (orientation: landscape));
+/* 横放的手机、Duo 外屏横放：比 short 更矮，固定的操作栏也放不下 */
+@custom-variant flat (@media (max-width: 1023.98px) and (max-height: 500px) and (orientation: landscape));
 
 /* ===== 让开 iPhone Duo 全屏时浮在角上的时间块（变量见 html.duo-fullscreen 的 --clock-*，其他设备全是 0）===== */
 /* 贴着屏幕顶的一整行：顶栏、吸顶的选项卡 */
@@ -445,6 +447,14 @@ h1, h2, h3, .font-display {
   --spacing-nav-bottom: calc(var(--spacing-nav-height) + var(--spacing-nav-inset));
   /* 页面底部内边距（导航栏 + 操作栏 + 安全边距） */
   --spacing-page-bottom: calc(var(--spacing-nav-bottom) + 5rem);
+  /* 页面操作栏（PageActions）占的高度：border 1 + 上下 16 + 按钮 44 */
+  --spacing-page-actions: 4.8125rem;
+  /* 详情页刚打开、不滚动时，作品图最多能有多高才不被底部的栏挡住：
+     屏幕减去底部两条栏，再减去图上面的顶栏、返回那一行和卡片内边距（或者 Duo 的时间块） */
+  --spacing-picture-room: max(
+    9rem,
+    calc(100dvh - var(--spacing-nav-bottom) - var(--spacing-page-actions) - max(var(--spacing-header-mobile) + 6.75rem, var(--clock-bottom) + 2.125rem))
+  );
   /* 移动端头部高度（顶部工具栏），<header> 直接用它做高度。
      展开竖放全屏时和系统的时间块同一行，至少跟它一样高 */
   --spacing-header-mobile: max(4.0625rem, var(--safe-area-top));
@@ -528,6 +538,14 @@ h1, h2, h3, .font-display {
     --spacing-nav-height: 2.8125rem;
     --spacing-nav-inset: var(--safe-area-bottom);
     --spacing-header-mobile: max(2.8125rem, var(--safe-area-top));
+    --spacing-page-actions: 3.8125rem;
+  }
+}
+/* 与 @custom-variant flat 同条件：操作栏跟在页面最后，不占底部 */
+@media (max-width: 1023.98px) and (max-height: 500px) and (orientation: landscape) {
+  :root {
+    --spacing-page-actions: 0px;
+    --spacing-page-bottom: calc(var(--spacing-nav-bottom) + 1rem);
   }
 }
 

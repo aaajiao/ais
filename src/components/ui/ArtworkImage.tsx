@@ -11,10 +11,10 @@ export function ImageCard({ children }: { children: ReactNode }) {
 
 const FRAME =
   'w-full min-[560px]:w-[min(16rem,40vw)] shrink-0 self-start bg-muted rounded-lg overflow-hidden';
-// 作品图不裁切。高度按图自己的比例，再封顶，横放的手机上也能一眼看全；
+// 作品图不裁切：高度按图自己的比例，再封顶，横屏竖屏都是一打开就看得到整张。
 // 加载完之前按 3:2 占位
 const PICTURE =
-  'block w-full h-auto aspect-[auto_3/2] object-contain max-h-[min(20rem,60dvh)] min-[560px]:max-h-[min(24rem,60dvh)]';
+  'block w-full h-auto aspect-[auto_3/2] object-contain max-h-[min(20rem,var(--spacing-picture-room))] min-[560px]:max-h-[min(24rem,var(--spacing-picture-room))] lg:max-h-[min(24rem,60dvh)]';
 
 interface ArtworkImageProps {
   src: string | null | undefined;
