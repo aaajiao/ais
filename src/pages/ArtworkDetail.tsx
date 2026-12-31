@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useBackToList } from '@/hooks/useBackToList';
 import { useTranslation } from 'react-i18next';
@@ -80,6 +80,15 @@ export default function ArtworkDetail() {
     setFormData(initFormDataFromArtwork(artwork));
     setIsEditing(true);
   };
+
+  // 横放的手机和电脑上「编辑」按钮在页面最后，点它的时候表单的开头已经滚到屏幕上面去了：回到页面开头
+  const cardRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    const main = card?.closest('main');
+    if (!isEditing || !card || !main) return;
+    if (card.getBoundingClientRect().top < main.getBoundingClientRect().top) main.scrollTop = 0;
+  }, [isEditing]);
 
   // 取消编辑
   const cancelEditing = () => {
@@ -282,7 +291,7 @@ export default function ArtworkDetail() {
       </div>
 
       {/* 作品基本信息 */}
-      <div className="bg-card border border-border rounded-xl p-6 mb-6">
+      <div ref={cardRef} className="bg-card border border-border rounded-xl p-6 mb-6">
         {isEditing && formData ? (
           <ArtworkEditForm
             formData={formData}

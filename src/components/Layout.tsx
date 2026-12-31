@@ -239,7 +239,7 @@ export default function Layout() {
       {/* 主内容区 + 侧边栏 */}
       <div className="flex-1 flex overflow-hidden">
         {/* 主内容区 */}
-        <main ref={mainRef} className="flex-1 overflow-y-auto overflow-x-hidden pb-[var(--spacing-nav-bottom)] lg:pb-0 relative">
+        <main ref={mainRef} className="flex-1 overflow-y-auto overflow-x-hidden pb-[var(--spacing-nav-bottom)] max-lg:scroll-pb-[var(--spacing-nav-bottom)] lg:pb-0 relative">
           {/* 只有这一个子元素：useMainScrollRestoration 靠它的高度变化判断内容长好了没有 */}
           <div>
             {/* 移动端顶部工具栏 (iPhone + iPad 竖屏)。放在滚动区里，往下滑就跟内容一起走 */}

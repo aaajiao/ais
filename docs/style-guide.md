@@ -433,7 +433,7 @@ import { Trash2, Pencil, X } from 'lucide-react';
 </PageActions>
 ```
 
-> 用 `src/components/ui/PageActions.tsx`，不要自己写。横放的手机（高度 ≤ 500px，变体 `flat:`）上它不固定：固定的两条栏会盖住半张图。
+> 用 `src/components/ui/PageActions.tsx`，不要自己写。横放的手机（高度 ≤ 500px，变体 `flat:`）上它不固定：固定的两条栏会盖住半张图。 按钮在页面最后时，点了以后换掉上面内容的（作品的「编辑」），要自己把新内容的开头滚回屏幕里。
 >
 > **重要**：底部操作栏必须使用 `lg:` (1024px) 断点，以与 Layout 组件的移动端/桌面端分界保持一致。禁止使用 `md:` (768px) 断点，否则会导致 iPad 竖屏（768-1023px）下的布局问题。
 
