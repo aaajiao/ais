@@ -54,12 +54,6 @@ const duoManifest: Plugin = {
 
 // https://vite.dev/config/
 export default defineConfig({
-  // 临时预览：假数据，不连真实数据库
-  define: {
-    'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://demo.supabase.co'),
-    'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('demo'),
-    'import.meta.env.VITE_ALLOWED_EMAILS': JSON.stringify('demo@example.com'),
-  },
   plugins: [
     react(),
     tailwindcss(),
