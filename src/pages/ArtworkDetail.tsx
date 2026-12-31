@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useBackToList } from '@/hooks/useBackToList';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +12,9 @@ import { useArtworkTypes } from '@/hooks/queries/useArtworkTypes';
 import { useEditionsByArtwork } from '@/hooks/queries/useEditions';
 import ExportDialog from '@/components/export/ExportDialog';
 import { Button } from '@/components/ui/button';
-import { Image, Download, Pencil } from 'lucide-react';
+import { PageActions } from '@/components/ui/PageActions';
+import { ArtworkImage, ImageCard, ImageCardSkeleton } from '@/components/ui/ArtworkImage';
+import { Download, Pencil } from 'lucide-react';
 import {
   ArtworkEditForm,
   EditionsSection,
@@ -78,6 +80,15 @@ export default function ArtworkDetail() {
     setFormData(initFormDataFromArtwork(artwork));
     setIsEditing(true);
   };
+
+  // 横放的手机和电脑上「编辑」按钮在页面最后，点它的时候表单的开头已经滚到屏幕上面去了：回到页面开头
+  const cardRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    const main = card?.closest('main');
+    if (!isEditing || !card || !main) return;
+    if (card.getBoundingClientRect().top < main.getBoundingClientRect().top) main.scrollTop = 0;
+  }, [isEditing]);
 
   // 取消编辑
   const cancelEditing = () => {
@@ -205,15 +216,7 @@ export default function ArtworkDetail() {
         {/* 骨架屏 */}
         <div className="h-8 w-24 bg-muted rounded mb-6 animate-pulse" />
         <div className="bg-card border border-border rounded-xl p-6">
-          <div className="flex flex-col min-[720px]:flex-row gap-6">
-            <div className="w-full min-[720px]:w-56 lg:w-64 h-64 min-[720px]:h-56 lg:h-64 bg-muted rounded-lg animate-pulse" />
-            <div className="flex-1 space-y-4">
-              <div className="h-8 bg-muted rounded w-3/4 animate-pulse" />
-              <div className="h-4 bg-muted rounded w-1/2 animate-pulse" />
-              <div className="h-4 bg-muted rounded w-2/3 animate-pulse" />
-              <div className="h-4 bg-muted rounded w-1/3 animate-pulse" />
-            </div>
-          </div>
+          <ImageCardSkeleton />
         </div>
       </div>
     );
@@ -288,7 +291,7 @@ export default function ArtworkDetail() {
       </div>
 
       {/* 作品基本信息 */}
-      <div className="bg-card border border-border rounded-xl p-6 mb-6">
+      <div ref={cardRef} className="bg-card border border-border rounded-xl p-6 mb-6">
         {isEditing && formData ? (
           <ArtworkEditForm
             formData={formData}
@@ -326,7 +329,7 @@ export default function ArtworkDetail() {
 
       {/* 底部操作栏 - 非编辑模式时显示 */}
       {!isEditing && (
-        <div data-nav-bar className="max-lg:transition-transform max-lg:duration-200 motion-reduce:transition-none nav-hidden:translate-y-[calc(100%+var(--spacing-nav-bottom))] fixed bottom-[var(--spacing-nav-bottom)] left-0 right-0 lg:bottom-0 lg:static lg:mt-6 bg-background lg:bg-card border-t lg:border border-border p-4 lg:rounded-xl flex gap-3 lg:justify-end z-30">
+        <PageActions>
           <Button
             variant="secondary"
             onClick={() => setShowExportDialog(true)}
@@ -339,7 +342,7 @@ export default function ArtworkDetail() {
             <Pencil />
             <span>{t('editArtwork')}</span>
           </Button>
-        </div>
+        </PageActions>
       )}
     </div>
   );
@@ -368,24 +371,11 @@ function ArtworkViewMode({ artwork }: ArtworkViewModeProps) {
   const { t } = useTranslation('artworkDetail');
 
   return (
-    <div className="flex flex-col min-[720px]:flex-row gap-6">
-      {/* 缩略图 */}
-      <div className="w-full min-[720px]:w-56 lg:w-64 h-64 min-[720px]:h-56 lg:h-64 bg-muted rounded-lg overflow-hidden flex-shrink-0">
-        {artwork.thumbnail_url ? (
-          <img
-            src={artwork.thumbnail_url}
-            alt={artwork.title_en}
-            className="w-full h-full object-cover"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-            <Image className="w-12 h-12" />
-          </div>
-        )}
-      </div>
+    <ImageCard>
+      <ArtworkImage src={artwork.thumbnail_url} alt={artwork.title_en} />
 
       {/* 作品信息 */}
-      <div className="flex-1">
+      <div className="flex-1 min-w-0 wrap-anywhere">
         <h1 className="text-page-title mb-2">
           {artwork.title_en}
           {artwork.title_cn && (
@@ -454,6 +444,6 @@ function ArtworkViewMode({ artwork }: ArtworkViewModeProps) {
           </div>
         )}
       </div>
-    </div>
+    </ImageCard>
   );
 }

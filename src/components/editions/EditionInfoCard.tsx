@@ -7,7 +7,8 @@ import { memo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
-import { Image, ChevronDown, ChevronUp } from 'lucide-react';
+import { ArtworkImage, ImageCard } from '@/components/ui/ArtworkImage';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import {
   formatEditionNumber,
   formatDate,
@@ -29,24 +30,11 @@ export const EditionInfoCard = memo(function EditionInfoCard({
 
   return (
     <div className="bg-card border border-border rounded-xl p-6 mb-6">
-      <div className="flex flex-col min-[720px]:flex-row gap-6">
-        {/* Thumbnail */}
-        <div className="w-full min-[720px]:w-56 lg:w-64 h-64 min-[720px]:h-56 lg:h-64 bg-muted rounded-lg overflow-hidden flex-shrink-0">
-          {edition.artwork?.thumbnail_url ? (
-            <img
-              src={edition.artwork.thumbnail_url}
-              alt={edition.artwork.title_en}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-              <Image className="w-12 h-12" />
-            </div>
-          )}
-        </div>
+      <ImageCard>
+        <ArtworkImage src={edition.artwork?.thumbnail_url} alt={edition.artwork?.title_en} />
 
         {/* Edition info */}
-        <div className="flex-1">
+        <div className="flex-1 min-w-0 wrap-anywhere">
           {/* Artwork title */}
           <Link
             to={`/artworks/${edition.artwork_id}`}
@@ -61,10 +49,14 @@ export const EditionInfoCard = memo(function EditionInfoCard({
           {/* Edition number */}
           <h1 className="text-page-title mb-4">
             {editionNumber}
+            {/* 编号整个换行，不在连字符处断开 */}
             {edition.inventory_number && (
-              <span className="text-muted-foreground font-normal ml-2">
-                #{edition.inventory_number}
-              </span>
+              <>
+                {' '}
+                <span className="inline-block text-muted-foreground font-normal">
+                  #{edition.inventory_number}
+                </span>
+              </>
             )}
           </h1>
 
@@ -94,7 +86,7 @@ export const EditionInfoCard = memo(function EditionInfoCard({
                       hasLocationDetails && setLocationExpanded(!locationExpanded)
                     }
                   >
-                    <span className="text-muted-foreground">
+                    <span className="shrink-0 text-muted-foreground">
                       {t('info.location')}
                     </span>
                     <span
@@ -274,7 +266,7 @@ export const EditionInfoCard = memo(function EditionInfoCard({
             </div>
           )}
         </div>
-      </div>
+      </ImageCard>
     </div>
   );
 });

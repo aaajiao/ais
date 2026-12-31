@@ -7,10 +7,10 @@
 // iOS 只在「添加到主屏幕」那一刻读状态栏样式和 manifest，所以装过的图标要删掉重新添加才生效。
 // 添加时 Safari 里开着的必须已经是新版页面（见 docs/style-guide.md）。
 (function () {
-  // iOS 的 screen 不随旋转和展开变，一直是外屏竖放的尺寸
-  var short = Math.min(screen.width, screen.height);
-  var long = Math.max(screen.width, screen.height);
-  if (!/iPhone/.test(navigator.userAgent) || short !== 466 || long !== 678) return;
+  // iOS 的 screen 不随旋转和展开变，真机上量到的一直是外屏竖放的尺寸。
+  // 展开着打开时会不会报内屏的尺寸没有量过，两种都认
+  var size = Math.min(screen.width, screen.height) + 'x' + Math.max(screen.width, screen.height);
+  if (!/iPhone/.test(navigator.userAgent) || (size !== '466x678' && size !== '669x951')) return;
 
   function meta(name, content) {
     var el = document.createElement('meta');
@@ -27,9 +27,14 @@
 
   // viewport 每次打开都会读。只在主屏幕 app 里加：Safari 标签页的侧边是浏览器自己的按钮
   var viewport = document.querySelector('meta[name="viewport"]');
-  if (viewport && navigator.standalone === true) {
-    viewport.content +=
-      ', viewport-fit-top=cover, viewport-fit-right=cover, viewport-fit-bottom=cover, viewport-fit-left=cover';
+  if (navigator.standalone === true) {
+    // 页面铺满整块屏时才成立的样式认这个类。不用 display-mode 媒体查询：真机上 fullscreen 不匹配，
+    // standalone 没有验证过，navigator.standalone 是 true
+    document.documentElement.classList.add('duo-app');
+    if (viewport) {
+      viewport.content +=
+        ', viewport-fit-top=cover, viewport-fit-right=cover, viewport-fit-bottom=cover, viewport-fit-left=cover';
+    }
   }
 
   // manifest 的 <link> 由构建插件写在 <head> 末尾，这时还没解析到
