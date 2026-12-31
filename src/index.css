@@ -7,6 +7,15 @@
    条件与 src/hooks/useMediaQuery.ts 的 useIsShort 保持一致。 */
 @custom-variant short (@media (max-width: 1023.98px) and (max-height: 700px) and (orientation: landscape));
 
+/* 手机上往下滑、底部导航收起时。属性由 useAutoHideNav 写在 Layout 根节点上 */
+@custom-variant nav-hidden {
+  @media (max-width: 1023.98px) {
+    &:is([data-nav='hidden'] *) {
+      @slot;
+    }
+  }
+}
+
 :root {
   /* 字体系统 */
   --font-display: 'Space Mono', 'Menlo', monospace;
@@ -346,8 +355,6 @@ h1, h2, h3, .font-display {
   --spacing-page-bottom: calc(var(--spacing-nav-bottom) + 5rem);
   /* 移动端头部高度（顶部工具栏），<header> 直接用它做高度 */
   --spacing-header-mobile: 4.0625rem;
-  /* 移动端全屏列表需要减去的高度：头部 + 底部导航 + 一点余量（断网横幅出现时用得上） */
-  --spacing-chrome-mobile: calc(var(--spacing-header-mobile) + var(--spacing-nav-bottom) + 1.5rem);
   /* 桌面端全屏列表需要减去的高度：头部导航 ≈ 73px */
   --spacing-chrome-desktop: 4.5625rem;
 

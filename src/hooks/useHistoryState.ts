@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigationType } from 'react-router-dom';
 
 /**
  * 跟着「历史记录里的这一条」走的 view 状态：点进详情再返回时还在，刷新 / 重新
@@ -30,6 +30,13 @@ export function useHistoryState<T>(
   const [value, setValue] = useState<T>(() =>
     store.has(id) ? (store.get(id) as T) : initial
   );
+  // 返回 / 前进到同一个页面的另一条记录：组件没卸载，要换成那一条自己的值
+  const navigationType = useNavigationType();
+  const [shownId, setShownId] = useState(id);
+  if (shownId !== id) {
+    setShownId(id);
+    if (navigationType === 'POP' && store.has(id)) setValue(store.get(id) as T);
+  }
   // replace 导航（拖时间轴写 ?t=）会换 key 但不卸载组件，这里顺带搬到新 key 下
   useEffect(() => {
     write(id, value);

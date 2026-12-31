@@ -197,11 +197,11 @@ export default function DiasporaView({
   const map = (
     <div key="map" className="space-y-1.5">
       {/* 电脑：跟以前一样，宽度占满、高度不超过 70vh。
-          手机：高度取「标题行 + 选项卡 + 导航」之外剩下的，一屏能看全 */}
+          手机：高度取「顶栏 + 选项卡 + 标题行 + 导航」之外剩下的，一进来就能看全 */}
       <div
         className={
           'relative overflow-hidden border border-border w-full aspect-[1/1.15] min-h-64 short:min-h-52 ' +
-          'max-h-[calc(100dvh-var(--spacing-header-mobile)-var(--spacing-nav-bottom)-env(safe-area-inset-top)-9rem)] ' +
+          'max-h-[calc(100dvh-var(--spacing-header-mobile)-var(--spacing-nav-bottom)-env(safe-area-inset-top)-7rem)] ' +
           'lg:aspect-[1200/680] lg:min-h-0 lg:max-h-[70vh]'
         }
       >

@@ -14,7 +14,9 @@ import ExportDialog from '@/components/export/ExportDialog';
 import ListEndIndicator from '@/components/ui/ListEndIndicator';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { queryKeys } from '@/lib/queryKeys';
+import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
+import { useHistoryState } from '@/hooks/useHistoryState';
 import { invalidateOnArtworkCreate } from '@/lib/cacheInvalidation';
 import { normalizeArtworkType } from '@/lib/normalizeArtworkType';
 import {
@@ -78,9 +80,10 @@ export default function Artworks() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const [filter, setFilter] = useState<FilterStatus>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+  // 跟着历史记录走：返回时滚动位置会恢复，列表内容也得还是那一份
+  const [filter, setFilter] = useHistoryState<FilterStatus>('filter', 'all');
+  const [searchQuery, setSearchQuery] = useHistoryState('search', '');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(searchQuery);
 
   // 添加作品对话框
   const [showAddDialog, setShowAddDialog] = useState(false);
@@ -151,7 +154,8 @@ export default function Artworks() {
     error,
     hasNextPage,
     virtualizer,
-    parentRef,
+    listRef,
+    rowOffset,
     refetch,
   } = useInfiniteVirtualList<ArtworkWithStats>({
     queryKey: queryKeys.artworks.infinite(filters),
@@ -283,7 +287,7 @@ export default function Artworks() {
   }
 
   return (
-    <div className="p-6 flex flex-col h-[calc(100dvh-var(--spacing-chrome-mobile))] lg:h-[calc(100dvh-var(--spacing-chrome-desktop))]">
+    <div className="p-6 flex flex-col lg:h-[calc(100dvh-var(--spacing-chrome-desktop))]">
       {/* 导出对话框 */}
       <ExportDialog
         isOpen={showExportDialog}
@@ -352,9 +356,17 @@ export default function Artworks() {
       )}
 
       {/* 标题和批量操作按钮 */}
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-page-title">{t('title')}</h1>
-        <div className="flex items-center gap-2">
+      <div
+        className={cn(
+          'flex items-center justify-between mb-6',
+          // 手机上整页一起滚，批量操作的按钮要留在手边
+          selectMode &&
+            'max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:-mx-6 max-lg:px-6 max-lg:-mt-3 max-lg:mb-3 max-lg:py-3 max-lg:bg-background'
+        )}
+      >
+        {/* 窄屏放不下标题加四个按钮，标题会被挤成竖排 */}
+        <h1 className={cn('text-page-title', selectMode && 'max-sm:sr-only')}>{t('title')}</h1>
+        <div className="flex items-center gap-2 max-sm:ml-auto">
           {!selectMode && (
             <Button
               size="small"
@@ -398,9 +410,8 @@ export default function Artworks() {
 
       {/* 虚拟滚动列表 */}
       <div
-        ref={parentRef}
-        className="flex-1 overflow-y-auto overflow-x-hidden"
-        style={{ contain: 'strict' }}
+        ref={listRef}
+        className="lg:flex-1 lg:overflow-y-auto lg:overflow-x-hidden lg:[contain:strict]"
       >
         {flattenedItems.length === 0 && !isLoading ? (
           <div className="bg-card border border-border rounded-xl p-8 text-center text-muted-foreground">
@@ -429,7 +440,7 @@ export default function Artworks() {
                       top: 0,
                       left: 0,
                       width: '100%',
-                      transform: `translateY(${virtualRow.start}px)`,
+                      transform: `translateY(${virtualRow.start - rowOffset}px)`,
                     }}
                   >
                     <ListEndIndicator
@@ -454,7 +465,7 @@ export default function Artworks() {
                       top: 0,
                       left: 0,
                       width: '100%',
-                      transform: `translateY(${virtualRow.start}px)`,
+                      transform: `translateY(${virtualRow.start - rowOffset}px)`,
                     }}
                   >
                     <h2 className="text-sm font-medium text-muted-foreground mb-3 uppercase tracking-wider pt-4">
@@ -479,7 +490,7 @@ export default function Artworks() {
                     top: 0,
                     left: 0,
                     width: '100%',
-                    transform: `translateY(${virtualRow.start}px)`,
+                    transform: `translateY(${virtualRow.start - rowOffset}px)`,
                   }}
                 >
                   {selectMode ? (

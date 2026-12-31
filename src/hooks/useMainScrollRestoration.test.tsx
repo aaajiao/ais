@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useEffect, useRef } from 'react';
 import { MemoryRouter, useNavigate, type NavigateFunction } from 'react-router-dom';
-import { useMainScrollRestoration } from './useMainScrollRestoration';
+import { BELOW_APP_BAR, useMainScrollRestoration } from './useMainScrollRestoration';
 
 let navigate: NavigateFunction;
 
@@ -15,7 +15,10 @@ function Shell() {
   });
   return (
     <main ref={ref}>
-      <div>content</div>
+      <div>
+        <header data-app-bar>aaajiao</header>
+        content
+      </div>
     </main>
   );
 }
@@ -69,6 +72,24 @@ describe('useMainScrollRestoration', () => {
     go('/detail');
     act(() => navigate(-1));
     expect(main().scrollTop).toBe(800);
+  });
+
+  it('切吸顶选项卡：停在顶栏下面，本来就没滚过顶栏的不动', () => {
+    const bar = main().querySelector('header')!;
+    Object.defineProperty(bar, 'offsetHeight', { configurable: true, value: 65 });
+    const switchTab = (to: string) => act(() => navigate(to, { state: BELOW_APP_BAR }));
+    scrollTo(900);
+    switchTab('/list?view=b');
+    expect(main().scrollTop).toBe(65);
+    scrollTo(20);
+    switchTab('/list?view=c');
+    expect(main().scrollTop).toBe(20);
+    act(() => navigate(-2));
+    expect(main().scrollTop).toBe(900);
+    // 电脑上顶栏不显示，照旧回顶部
+    Object.defineProperty(bar, 'offsetHeight', { configurable: true, value: 0 });
+    switchTab('/list?view=b');
+    expect(main().scrollTop).toBe(0);
   });
 
   it('replace 到另一个页面也从顶部开始', () => {

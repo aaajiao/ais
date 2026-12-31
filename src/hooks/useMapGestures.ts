@@ -19,6 +19,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { prefersReducedMotion } from '@/lib/prefersReducedMotion';
 
 export interface MapCamera {
   /** 1 = 全图 */
@@ -163,10 +164,6 @@ export interface UseMapGesturesResult {
   zoomOut: (anchor?: { x: number; y: number }) => void;
   reset: () => void;
   onKeyDown: (e: React.KeyboardEvent) => void;
-}
-
-function prefersReducedMotion(): boolean {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 }
 
 /** 最近的可纵向滚动的祖先（本项目是 `<main>`） */

@@ -44,9 +44,12 @@ export function SearchInput({
 
   // 同步外部 value 到 input（清空、URL 反向写入等场景）
   // 当外部主动改写 value 时，立即触发 onDebouncedChange，避免 300ms 延迟
+  // 挂载时也对一次：上次没等到 debounce 就离开了页面，返回时框里的字和搜索会对不上
+  const synced = useRef(false);
   useEffect(() => {
     if (!inputRef.current || isComposing.current) return;
-    if (inputRef.current.value !== value) {
+    if (!synced.current || inputRef.current.value !== value) {
+      synced.current = true;
       inputRef.current.value = value;
       debouncedNotify.cancel();
       onDebouncedChange?.(value);

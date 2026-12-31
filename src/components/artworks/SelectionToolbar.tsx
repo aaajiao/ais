@@ -36,7 +36,7 @@ export const SelectionToolbar = memo(function SelectionToolbar({
   }
 
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap justify-end gap-2">
       <Button variant="outline" size="small" onClick={onSelectAll}>
         {selectedCount === totalCount
           ? t('bulkActions.deselectAll')

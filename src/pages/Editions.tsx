@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useMemo, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
@@ -16,6 +16,7 @@ import {
   useEditionStatusCounts,
   type EditionWithDetails,
 } from '@/hooks/queries/useEditions';
+import { useHistoryState } from '@/hooks/useHistoryState';
 import { useInfiniteVirtualList } from '@/hooks/useInfiniteVirtualList';
 
 type FilterStatus =
@@ -45,16 +46,19 @@ export default function Editions() {
   const { t: tStatus } = useTranslation('status');
   useDocumentTitle(t('nav:editions'));
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialFilter =
-    (searchParams.get('status') as FilterStatus) || 'all';
+  // 只有 URL 这一份：返回时 chip 和列表一起变回去
+  const filter = (searchParams.get('status') as FilterStatus) || 'all';
   const locationIdParam = searchParams.get('locationId');
   // ?buyerName= 跳转入口：Diaspora named_private pin "查看全部" 跳过来时按 buyer
   // 模糊匹配。跟 locationId 同模式（URL 单值参数 + active chip + 清除按钮）。
   const buyerNameParam = searchParams.get('buyerName');
 
-  const [filter, setFilter] = useState<FilterStatus>(initialFilter);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+  // 跟着历史记录走：返回时滚动位置会恢复，列表内容也得还是那一份
+  const [searchQuery, setSearchQuery] = useHistoryState('search', '');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useHistoryState(
+    'debounced-search',
+    searchQuery
+  );
 
   // Status counts for filter tabs
   const { data: statusCounts } = useEditionStatusCounts();
@@ -98,7 +102,8 @@ export default function Editions() {
     error,
     hasNextPage,
     virtualizer,
-    parentRef,
+    listRef,
+    rowOffset,
   } = useInfiniteVirtualList<EditionWithDetails>({
     queryKey: queryKeys.editions.infinite(filters),
     queryFn,
@@ -109,7 +114,6 @@ export default function Editions() {
   // Handle filter change —— 保留 locationId 等其他参数，仅更新 status
   const handleFilterChange = useCallback(
     (newFilter: FilterStatus) => {
-      setFilter(newFilter);
       const next = new URLSearchParams(searchParams);
       if (newFilter !== 'all') {
         next.set('status', newFilter);
@@ -117,10 +121,8 @@ export default function Editions() {
         next.delete('status');
       }
       setSearchParams(next);
-      // Reset scroll position
-      parentRef.current?.scrollTo(0, 0);
     },
-    [setFilter, searchParams, setSearchParams, parentRef]
+    [searchParams, setSearchParams]
   );
 
   // 清除位置筛选 —— 保留 status / search 其他参数
@@ -128,16 +130,14 @@ export default function Editions() {
     const next = new URLSearchParams(searchParams);
     next.delete('locationId');
     setSearchParams(next);
-    parentRef.current?.scrollTo(0, 0);
-  }, [searchParams, setSearchParams, parentRef]);
+  }, [searchParams, setSearchParams]);
 
   // 清除 buyer 筛选 —— 同 location 模式
   const handleClearBuyerName = useCallback(() => {
     const next = new URLSearchParams(searchParams);
     next.delete('buyerName');
     setSearchParams(next);
-    parentRef.current?.scrollTo(0, 0);
-  }, [searchParams, setSearchParams, parentRef]);
+  }, [searchParams, setSearchParams]);
 
   // 格式化版本号
   const formatEditionNumber = (edition: EditionWithDetails): string => {
@@ -191,7 +191,7 @@ export default function Editions() {
   }
 
   return (
-    <div className="p-6 flex flex-col h-[calc(100dvh-var(--spacing-chrome-mobile))] lg:h-[calc(100dvh-var(--spacing-chrome-desktop))]">
+    <div className="p-6 flex flex-col lg:h-[calc(100dvh-var(--spacing-chrome-desktop))]">
       <h1 className="text-page-title mb-6 xl:mb-8">{t('title')}</h1>
 
       {/* 位置过滤 active chip —— 从位置页跳转过来时显示，点 × 清除 */}
@@ -258,9 +258,8 @@ export default function Editions() {
 
       {/* 虚拟滚动列表 */}
       <div
-        ref={parentRef}
-        className="flex-1 overflow-y-auto overflow-x-hidden"
-        style={{ contain: 'strict' }}
+        ref={listRef}
+        className="lg:flex-1 lg:overflow-y-auto lg:overflow-x-hidden lg:[contain:strict]"
       >
         {flattenedItems.length === 0 && !isLoading ? (
           <div className="bg-card border border-border rounded-xl p-8 text-center text-muted-foreground">
@@ -289,7 +288,7 @@ export default function Editions() {
                       top: 0,
                       left: 0,
                       width: '100%',
-                      transform: `translateY(${virtualRow.start}px)`,
+                      transform: `translateY(${virtualRow.start - rowOffset}px)`,
                     }}
                   >
                     <ListEndIndicator
@@ -313,7 +312,7 @@ export default function Editions() {
                     top: 0,
                     left: 0,
                     width: '100%',
-                    transform: `translateY(${virtualRow.start}px)`,
+                    transform: `translateY(${virtualRow.start - rowOffset}px)`,
                   }}
                 >
                   <Link
