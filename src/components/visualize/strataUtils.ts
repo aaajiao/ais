@@ -3,6 +3,8 @@ import type {
   VizEdition,
 } from '@/hooks/queries/useVisualizationData';
 import type { EditionStatus } from '@/lib/database.types';
+import { estimateTextWidth } from './svgText';
+import { playButtonRoom } from './timelineLayout';
 
 // ─── Ownership state encoding (M2) ──────────────────────────────────────────
 // 把 9 个 EditionStatus 聚合成 3 桶 + 1 个独立"degenerate"叠加层。
@@ -74,17 +76,6 @@ export function getArtworkOwnershipState(
 
   return { bucket: topBucket, isDegenerate };
 }
-
-// ─── 缺失年份 ───────────────────────────────────────────────────────────────
-// 返回 year 无法解析为 anchor 的作品列表 —— 它们在主 swimlane 区域之外的特殊列展示，
-// 强制 stroke-only 渲染（缺失态优先级高于 ownership）。
-export function getUnknownYearArtworks(artworks: VizArtwork[]): VizArtwork[] {
-  return artworks.filter((a) => parseYearAnchor(a.year) === null);
-}
-
-// 缺失年份列内部 key（沿用 swimlane key 风格，避免与真实 year 冲突）
-export const UNKNOWN_YEAR_KEY = '__unknown_year__';
-
 
 // ─── parseYearAnchor ────────────────────────────────────────────────────────
 // 解析 year 字段：'2017' / '2014-2015' / '2014–2015' / 'circa 2010' / null
@@ -236,7 +227,7 @@ export function filterArtworksByYearCutoff(
 // ─── LaneStats（M2 Y 轴 pin 交互） ──────────────────────────────────────────
 // 为单条 swimlane 聚合：作品数 / edition 数 / ownership 4 项 / year span。
 //
-// ownership 计数遵循 `OwnershipBlock` 的渲染语义 —— `bucket` 与 `degenerate` 是
+// ownership 计数遵循 `StrataBlock` 的渲染语义 —— `bucket` 与 `degenerate` 是
 // 正交两轴：bucket 始终 +1（held/external/departed 之一），isDegenerate=true
 // 时**额外** degenerate +1。这跟图例 5 种 glyph 保持一致（4 桶 + degenerate
 // overlay），不是 XOR 关系。
@@ -336,4 +327,122 @@ export function stackPositionFor(
     });
   }
   return positions;
+}
+
+// ─── layoutStrata ───────────────────────────────────────────────────────────
+// 画布上所有尺寸的单一来源。电脑和手机是两套：
+//   - 电脑：画布固定 800 个单位宽，再由 viewBox 撑满容器，图和字一起放大。
+//   - 手机：画布宽度 = 容器的实际像素，1 单位 = 1px，字号就是字号，不会被缩小。
+//     不到 NARROW_W 时类型名放到带的上方，把整个宽度让给年份。
+
+const DESKTOP_CANVAS_W = 800;
+const NARROW_W = 600;
+const LANE_GAP = 4;
+
+export interface StrataLayoutInput {
+  /** 容器宽度（px）。手机：就是画布宽；电脑：只用来换算播放按钮占多宽 */
+  width: number;
+  isCompact: boolean;
+  yearCount: number;
+  hasUnknownYear: boolean;
+  /** 每条带的作品数，以及最挤的那一格有几件 */
+  lanes: { count: number; maxCell: number }[];
+}
+
+export interface StrataLayout {
+  canvasW: number;
+  /** 年份区起点；左边是类型名列（窄屏只剩页边） */
+  axisX: number;
+  rightPad: number;
+  colW: number;
+  block: number;
+  gap: number;
+  fontSize: number;
+  /** 类型名放在带上方时的行高；0 = 放在左侧列里 */
+  nameRowH: number;
+  /** 每条带的位置（相对带区顶部）。top 含类型名那一行，bandTop 才是方块的上沿 */
+  lanes: { top: number; bandTop: number; bandH: number }[];
+  lanesH: number;
+}
+
+/**
+ * 哪些年份写字：首尾和每 5 年。列太窄时改成每 10 / 20 / 50 年，跟首尾挤在一起的不写。
+ */
+export function visibleYearLabels(
+  years: readonly number[],
+  colW: number,
+  fontSize: number
+): Set<number> {
+  const visible = new Set<number>();
+  if (years.length === 0) return visible;
+  const first = years[0];
+  const last = years[years.length - 1];
+  const spacing = (estimateTextWidth('00', fontSize) + 2) / colW;
+  const step = [5, 10, 20, 50].find((s) => s >= spacing) ?? 100;
+  for (const year of years) {
+    if (year % step === 0 && year - first >= spacing && last - year >= spacing) {
+      visible.add(year);
+    }
+  }
+  if (last - first >= spacing) visible.add(first);
+  visible.add(last);
+  return visible;
+}
+
+export function layoutStrata({
+  width,
+  isCompact,
+  yearCount,
+  hasUnknownYear,
+  lanes,
+}: StrataLayoutInput): StrataLayout {
+  const columns = Math.max(1, yearCount + (hasUnknownYear ? 1 : 0));
+  const isNarrow = isCompact && width < NARROW_W;
+  const axisX = isNarrow ? 8 : isCompact ? 156 : 164;
+  const canvasW = isCompact
+    ? width
+    : Math.max(DESKTOP_CANVAS_W, axisX + columns * 20 + 28);
+  // 电脑右侧留出播放按钮的位置。按钮是固定像素，画布会缩放，所以要换算
+  const rightPad = isCompact ? 8 : Math.max(28, playButtonRoom(canvasW, width));
+  const fit = Math.floor(((canvasW - axisX - rightPad) / columns) * 10) / 10;
+  // 手机上画布不会变宽，也不能横向滚动：年份再多也要全部放进来，宁可方块变小
+  const colW = isCompact ? fit : Math.max(14, fit);
+
+  // 一格里并排放几列方块。窄屏每列年份只有十几像素，至少并排两个，否则带会堆得很高
+  const isTight = isCompact && colW < 10;
+  const gap = isNarrow || isTight ? 1 : 2;
+  const perCol = isTight ? 1 : Math.max(isNarrow ? 2 : 1, Math.floor(colW / 10));
+  const block = isTight
+    ? Math.max(2, Math.floor(colW) - gap)
+    : isCompact
+      ? Math.max(4, Math.min(10, Math.floor(colW / perCol) - gap))
+      : 8;
+  const cell = block + gap;
+
+  const maxCount = Math.max(1, ...lanes.map((l) => l.count));
+  const nameRowH = isNarrow ? 18 : 0;
+  let y = 0;
+  const placed = lanes.map(({ count, maxCell }) => {
+    // 带高至少要装得下最挤的一格，否则方块会溢出到下一个年份
+    const needed = Math.ceil(maxCell / perCol) * cell;
+    const bandH = isNarrow
+      ? Math.max(cell, needed)
+      : Math.max(needed, swimlaneHeight(count, maxCount, isCompact ? 20 : 16, 64));
+    const lane = { top: y, bandTop: y + nameRowH, bandH };
+    y += nameRowH + bandH + LANE_GAP;
+    return lane;
+  });
+
+  return {
+    canvasW,
+    axisX,
+    rightPad,
+    colW,
+    block,
+    gap,
+    fontSize: isCompact ? 11 : 9,
+    nameRowH,
+    lanes: placed,
+    lanesH: Math.max(0, y - LANE_GAP),
+  };
 }

@@ -4,6 +4,8 @@
   "loading": "正在读取档案…",
   "error": "档案读取失败",
   "errorRetry": "重试",
+  "refresh": "刷新数据",
+  "stale": "没有刷新成功，显示的是 {{time}} 的数据",
   "empty": "暂无数据可视化",
   "timeline": {
     "play": "播放",
@@ -60,7 +62,11 @@
         "yearSpanEmpty": "跨度 —"
       }
     },
-    "gapNote": "记录时间 ≠ 创作时间。{{recent}} / {{total}} 条历史在 {{year}} 年的几周内集中产生。"
+    "gapNote": "记录时间 ≠ 创作时间。{{recent}} / {{total}} 条历史在 {{year}} 年的几周内集中产生。",
+    "selection": {
+      "close": "关闭",
+      "hint": "点一格，看这一年的作品。"
+    }
   },
   "markets": {
     "heading": "Markets — 货币分布",
@@ -70,7 +76,8 @@
       "median": "中位",
       "max": "最高",
       "min": "最低",
-      "count": "件数"
+      "count": "件数",
+      "currency": "货币"
     },
     "tooltip": {
       "noBuyer": "未记录买家",
@@ -87,6 +94,11 @@
     "legend": {
       "priced": "已成交（实心）",
       "noPrice": "未记录价格（空心）"
+    },
+    "selection": {
+      "close": "关闭",
+      "hint": "点一个圆，看这笔交易；叠在一起的，再点一次换下一个。",
+      "open": "打开版本"
     }
   },
   "terminal": {
@@ -117,19 +129,21 @@
       "location": "位置",
       "price": "价格"
     },
-    "manifesto": "$ archive list --all --no-cache"
+    "manifesto": "archive list --all --no-cache"
   },
   "diaspora": {
     "heading": "Diaspora — 流散",
     "description": "中心是工作室，作品向外辐射至 {{locations}} 处机构 · {{namedPrivate}} 位买家。节点大小按版本数量。",
     "stat": {
       "trackedRatio": "{{tracked}} / {{total}} 版本有位置历史（{{percent}}%）",
-      "untrackedHint": "还有 {{count}} 件待补全 → 点击节点跳到版本详情补位置"
+      "untrackedHint": "还有 {{count}} 件待补全，点空心圆可以去补位置"
     },
     "zoom": {
       "inAria": "放大",
       "outAria": "缩小",
-      "resetAria": "重置缩放"
+      "resetAria": "重置缩放",
+      "hintTouch": "双指放大，双击也可以；放大后单指拖动。",
+      "hintMouse": "触控板捏合、Ctrl / ⌘ + 滚轮或双击放大，放大后按住拖动。"
     },
     "stateHint": "档案还薄。位置流转数据会随系统使用而生长。",
     "legend": {
@@ -163,7 +177,10 @@
       "studioRow": "{{name}} · {{count}} 件在库",
       "studioRowWithCity": "{{name}} · {{city}} · {{count}} 件在库",
       "viewStudioAria": "查看 {{name}} 全部版本",
-      "noStudios": "未登记工作室位置"
+      "noStudios": "未登记工作室位置",
+      "openAll": "查看全部 {{count}} 个版本",
+      "openGhost": "打开版本，补位置",
+      "openAnonymous": "打开版本，补买家"
     },
     "constellation": {
       "centerLabel": "aaajiao",
@@ -191,6 +208,12 @@
         "ghost": "待补全版本：{{title}} · {{inv}} · {{status}}（点击补位置）",
         "anonymous": "匿名流向 · {{date}}（点击补买家）"
       }
+    },
+    "list": {
+      "institutions": "机构（{{count}}）",
+      "buyers": "私人买家（{{count}}）",
+      "untracked": "待补全位置（{{count}}）",
+      "anonymous": "匿名流向（{{count}}）"
     }
   },
   "selection": {

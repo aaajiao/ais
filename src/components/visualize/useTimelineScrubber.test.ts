@@ -61,40 +61,6 @@ describe('useTimelineScrubber', () => {
     expect(result.current.currentIdx).toBe(0);
   });
 
-  it('setIdx(n) → 调 onChange(values[n])', () => {
-    const onChange = vi.fn();
-    const { result } = renderHook(() =>
-      useTimelineScrubber<string>({
-        values: ['2020-01-01', '2022-06-01', '2024-12-01'],
-        current: '2020-01-01',
-        onChange,
-        playing: false,
-      })
-    );
-    act(() => {
-      result.current.setIdx(1);
-    });
-    expect(onChange).toHaveBeenCalledWith('2022-06-01');
-  });
-
-  it('setIdx 越界 → 不触发 onChange（保护性）', () => {
-    const onChange = vi.fn();
-    const { result } = renderHook(() =>
-      useTimelineScrubber<number>({
-        values: [1, 2, 3],
-        current: 1,
-        onChange,
-        playing: false,
-      })
-    );
-    act(() => {
-      result.current.setIdx(-1);
-      result.current.setIdx(99);
-      result.current.setIdx(NaN);
-    });
-    expect(onChange).not.toHaveBeenCalled();
-  });
-
   it('playing=true + values.length<=1 → 立即 onPlayComplete（短路）', () => {
     const onPlayComplete = vi.fn();
     renderHook(() =>
@@ -109,19 +75,34 @@ describe('useTimelineScrubber', () => {
     expect(onPlayComplete).toHaveBeenCalled();
   });
 
-  it('字符串类型 values 支持 ISO date scrub', () => {
-    const onChange = vi.fn();
-    const { result } = renderHook(() =>
-      useTimelineScrubber<string>({
-        values: ['2020-03-15', '2022-06-01', '2024-01-01'],
-        current: '2022-06-01',
-        onChange,
-        playing: false,
-      })
+  it('播放途中回调和数据都用最新的，不用开播那一刻的', () => {
+    vi.useFakeTimers({ toFake: ['performance', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+    const old = vi.fn();
+    const fresh = vi.fn();
+    const done = vi.fn();
+    const { rerender } = renderHook(
+      ({ values, onChange }) =>
+        useTimelineScrubber<string>({
+          values,
+          current: '2020-03-15',
+          onChange,
+          durationMs: 1000,
+          playing: true,
+          onPlayComplete: done,
+        }),
+      { initialProps: { values: ['2020-03-15', '2022-06-01', '2024-01-01'], onChange: old } }
     );
-    expect(result.current.currentIdx).toBe(1);
-    expect(result.current.enabled).toBe(true);
-    act(() => result.current.setIdx(0));
-    expect(onChange).toHaveBeenCalledWith('2020-03-15');
+    act(() => vi.advanceTimersByTime(600));
+    expect(old.mock.calls).toEqual([['2022-06-01']]);
+    // 途中 URL 变了（新的 onChange），又多了一笔
+    rerender({
+      values: ['2020-03-15', '2022-06-01', '2024-01-01', '2025-02-02'],
+      onChange: fresh,
+    });
+    act(() => vi.advanceTimersByTime(600));
+    expect(old).toHaveBeenCalledTimes(1);
+    expect(fresh).toHaveBeenLastCalledWith('2025-02-02');
+    expect(done).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 });

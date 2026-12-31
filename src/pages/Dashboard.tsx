@@ -25,13 +25,15 @@ export default function Dashboard() {
   } = useDashboardStats();
 
   const {
-    data: recentUpdates = [],
+    data: updates,
     isLoading: updatesLoading,
     error: updatesError,
   } = useRecentUpdates();
 
   const loading = statsLoading || updatesLoading;
-  const error = statsError || updatesError;
+  const recentUpdates = updates ?? [];
+  // 手上有缓存就照常显示，这次没刷新成功不挡着看
+  const error = (!stats && statsError) || (!updates && updatesError);
 
   // 格式化日期
   const formatDate = (dateString: string): string => {

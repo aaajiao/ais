@@ -519,6 +519,21 @@ export interface ConstellationLayout {
 export interface ConstellationLayoutOptions {
   width: number;
   height: number;
+  /** x 维度拉伸系数；默认 TIME_SPIRAL_GEOMETRY.ASPECT_X。view 按容器宽高比传入 */
+  aspectX?: number;
+  /**
+   * 节点半径相对布局坐标的放大倍数（默认 1）。小屏上布局缩得比节点快，碰撞推开
+   * 必须按节点实际占的大小算，否则算出来不重叠、画出来重叠。
+   */
+  radiusScale?: number;
+}
+
+/**
+ * 按容器宽高比算 x 拉伸：1200×680 时等于 ASPECT_X，竖屏变窄、横屏变宽，
+ * 每个节点的角度和半径（= 时间）不变。折叠屏开合时是同一张图被拉伸，不是换了一张。
+ */
+export function aspectXForWidth(width: number): number {
+  return (TIME_SPIRAL_GEOMETRY.ASPECT_X * width) / 1200;
 }
 
 /** ISO YYYY-MM-DD → ms（仅取 epoch），用于时间径向插值 */
@@ -600,11 +615,11 @@ export function layoutConstellation(
   data: ConstellationData,
   options: ConstellationLayoutOptions
 ): ConstellationLayout {
-  const { width, height } = options;
+  const { width, height, radiusScale = 1 } = options;
   const cx = width / 2;
   const cy = height / 2;
-  const { R_INNER, R_OUTER_DATA, R_GHOST, ANONYMOUS_R, ASPECT_X } =
-    TIME_SPIRAL_GEOMETRY;
+  const { R_INNER, R_OUTER_DATA, R_GHOST, ANONYMOUS_R } = TIME_SPIRAL_GEOMETRY;
+  const ASPECT_X = options.aspectX ?? TIME_SPIRAL_GEOMETRY.ASPECT_X;
 
   // ─── 1. 三类 entity 合并收集（dated / undated 分桶）──────────────────────
   type DatedRef =
@@ -664,7 +679,7 @@ export function layoutConstellation(
       for (let i = 0; i < N; i++) {
         datedR[i] = r;
         datedAngle[i] = angle;
-        datedRadius[i] = visualRadiusOf(dated[i]);
+        datedRadius[i] = visualRadiusOf(dated[i]) * radiusScale;
       }
     } else {
       // r 由真实时间 t 决定；angle 用 phyllotaxis 黄金角 step
@@ -673,7 +688,7 @@ export function layoutConstellation(
         const t = (ref.ms - earliestMs) / spanMs;
         datedR[i] = R_INNER + t * (R_OUTER_DATA - R_INNER);
         datedAngle[i] = -Math.PI / 2 + i * GOLDEN_ANGLE;
-        datedRadius[i] = visualRadiusOf(ref);
+        datedRadius[i] = visualRadiusOf(ref) * radiusScale;
       }
 
       // ─── 4. 碰撞推开（迭代）─────────────────────────────────────────
@@ -1456,6 +1471,8 @@ export interface GhostRingLayoutOptions {
    * viewBox H 600→760 同步。
    */
   radius?: number;
+  /** x 维度拉伸系数，跟 layoutConstellation 传同一个值 */
+  aspectX?: number;
 }
 
 /**
@@ -1482,7 +1499,7 @@ export function layoutGhostRing(
   const radius = options.radius ?? 320;
   // v1.6.x 第四轮：跟 layoutConstellation 同步用 ASPECT_X 椭圆化 x 坐标，
   // 保持 ghost ring 与主时间螺旋的视觉同源（都是 ellipse 不是 circle）。
-  const { ASPECT_X } = TIME_SPIRAL_GEOMETRY;
+  const ASPECT_X = options.aspectX ?? TIME_SPIRAL_GEOMETRY.ASPECT_X;
 
   const points: GhostRingPoint[] = [];
   for (let i = 0; i < N; i++) {

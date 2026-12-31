@@ -4,6 +4,8 @@
   "loading": "Reading archive…",
   "error": "Failed to load archive",
   "errorRetry": "Retry",
+  "refresh": "Refresh data",
+  "stale": "Not refreshed. Showing data from {{time}}",
   "empty": "No data to visualize",
   "timeline": {
     "play": "Play",
@@ -60,7 +62,11 @@
         "yearSpanEmpty": "spans —"
       }
     },
-    "gapNote": "Record time ≠ creation time. {{recent}} of {{total}} history rows were written in a few weeks of {{year}}."
+    "gapNote": "Record time ≠ creation time. {{recent}} of {{total}} history rows were written in a few weeks of {{year}}.",
+    "selection": {
+      "close": "Close",
+      "hint": "Tap a stack to list the works from that year."
+    }
   },
   "markets": {
     "heading": "Markets — Currency Distribution",
@@ -70,7 +76,8 @@
       "median": "Median",
       "max": "Max",
       "min": "Min",
-      "count": "Count"
+      "count": "Count",
+      "currency": "Currency"
     },
     "tooltip": {
       "noBuyer": "no buyer recorded",
@@ -87,6 +94,11 @@
     "legend": {
       "priced": "with price (filled)",
       "noPrice": "no price (outline)"
+    },
+    "selection": {
+      "close": "Close",
+      "hint": "Tap a dot to see the sale. Tap again to step through overlapping dots.",
+      "open": "Open edition"
     }
   },
   "terminal": {
@@ -117,19 +129,21 @@
       "location": "location",
       "price": "price"
     },
-    "manifesto": "$ archive list --all --no-cache"
+    "manifesto": "archive list --all --no-cache"
   },
   "diaspora": {
     "heading": "Diaspora",
     "description": "The studio sits at the centre; works radiate outward to {{locations}} institutions and {{namedPrivate}} private buyers. Node size scales with edition count.",
     "stat": {
       "trackedRatio": "{{tracked}} / {{total}} editions have known location ({{percent}}%)",
-      "untrackedHint": "{{count}} editions awaiting location — click any to open"
+      "untrackedHint": "{{count}} editions awaiting location. Pick a hollow dot to add one."
     },
     "zoom": {
       "inAria": "Zoom in",
       "outAria": "Zoom out",
-      "resetAria": "Reset zoom"
+      "resetAria": "Reset zoom",
+      "hintTouch": "Pinch or double-tap to zoom. Drag with one finger once zoomed in.",
+      "hintMouse": "Pinch, Ctrl / ⌘ + scroll or double-click to zoom. Drag once zoomed in."
     },
     "stateHint": "The archive is thin. Location-flow data will grow as the system gets used.",
     "legend": {
@@ -163,7 +177,10 @@
       "studioRow": "{{name}} · {{count}} in studio",
       "studioRowWithCity": "{{name}} · {{city}} · {{count}} in studio",
       "viewStudioAria": "View all editions at {{name}}",
-      "noStudios": "No studio locations registered"
+      "noStudios": "No studio locations registered",
+      "openAll": "View all {{count}} editions",
+      "openGhost": "Open edition to add its location",
+      "openAnonymous": "Open edition to add the buyer"
     },
     "constellation": {
       "centerLabel": "aaajiao",
@@ -191,6 +208,12 @@
         "ghost": "Edition awaiting location: {{title}} · {{inv}} · {{status}} (click to complete)",
         "anonymous": "Anonymous outflow · {{date}} (click to add buyer)"
       }
+    },
+    "list": {
+      "institutions": "Institutions ({{count}})",
+      "buyers": "Private buyers ({{count}})",
+      "untracked": "No location yet ({{count}})",
+      "anonymous": "Anonymous outflow ({{count}})"
     }
   },
   "selection": {

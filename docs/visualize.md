@@ -18,11 +18,11 @@
 3. **数据驱动而非 schema 驱动**：Markets 不硬编码 3 个货币。`CurrencyType` schema 列了 7 种（USD/EUR/CNY/GBP/CHF/HKD/JPY），实际出现哪些就画哪些列，按交易数降序。Strata 同理 —— 不硬编码 type 名单，把所有 distinct `artworks.type` 各占一条 swimlane，按 count desc 排列；`null` 归入 `(untyped)` swimlane。
 4. **缺失数据不藏**：Terminal 把 null 显式渲染为 `─`。Diaspora 顶部直接显示 `X / Y editions have known location history`，把档案的"薄"做成 statement，而不是装饰。Strata 的 `(untyped)` swimlane 同理。
 5. **跟随主题**：所有 SVG 颜色用 `fill-foreground` / `fill-muted-foreground` / `fill-border`，明暗模式自动适配。所有 view 都用单色 + 透明度做区分（绝不用彩色）。**Strata 不再用透明度区分 type**——type 身份由 swimlane 行位置承担，方块全部用统一 `fill-foreground` 0.65。
-6. **信息条不引导、展示总览**（v1.5.x 起）：底部 info bar 的 idle 态 **不**写"点击查看详情"/"悬停看节点"这类引导文字——元素本身可点击就是可点击，`cursor: pointer` + hover 高亮已经表达。idle 态改成展示该 view 的**当前总览数据**（如 Strata 的 `N 件作品 · N 种类型 · 年份跨度`、Markets 的 `N 笔交易 · N 种货币`、Diaspora 的 `N 处位置 · N 条流转`），同时填满 idle 态空间。可点击之外的非显然操作（如 Diaspora 的 pin / unpin）用 **Lucide icon** 表达，不写出来——见 Diaspora 决策。这条原则不要回退，回退会让 viz 重新被 nudge 文字稀释。
-7. **时间作为播头（M1, v1.6.x 起）**：Strata 用 `artworks.year` 播艺术创作时间，Markets 用 `editions.sale_date` 播交易发生时间——让 archive 的 *becoming* 视觉化。**Diaspora 不播**：`edition_history.created_at` 是**录入时间**而非事件发生时间（85/87 条 history 集中在 2026 几周内是铁证），按它播会变成"2026 前一片死寂、几周内全炸"的伪叙事，扭曲艺术家真实流散史。播头默认 `t=max` 等于现在，初始载入跟改造前像素级一致——这是不破坏现有快照测试的必要条件。**超出 cutoff 的元素 `dim opacity 0.15` 不 hide**——保留"未来的鬼影"，让 archive 的边界本身可见（呼应原则 4「缺失数据不藏」的扩展：未来即"尚未发生的缺失"）。共享 `Timeline` 组件实现，见下方。
+6. **信息条不引导、展示总览**（v1.5.x 起）：底部 info bar 的 idle 态 **不**写"点击查看详情"/"悬停看节点"这类引导文字——元素本身可点击就是可点击，`cursor: pointer` + hover 高亮已经表达。idle 态改成展示该 view 的**当前总览数据**（如 Strata 的 `N 件作品 · N 种类型 · 年份跨度`、Markets 的 `N 笔交易 · N 种货币`、Diaspora 的 `N 处位置 · N 条流转`），同时填满 idle 态空间。可点击之外的非显然操作（如 Diaspora 的 pin / unpin）用 **Lucide icon** 表达，不写出来——见 Diaspora 决策。这条原则不要回退，回退会让 viz 重新被 nudge 文字稀释。**唯一例外**：Diaspora 地图下方有一行小字说明怎么缩放和移动（手机、电脑文案不同），因为手势看不见，试错成本高。
+7. **时间作为播头（M1, v1.6.x 起）**：Strata 用 `artworks.year` 播艺术创作时间，Markets 用 `editions.sale_date` 播交易发生时间——让 archive 的 *becoming* 视觉化。**Diaspora 不播**：`edition_history.created_at` 是**录入时间**而非事件发生时间（85/87 条 history 集中在 2026 几周内是铁证），按它播会变成"2026 前一片死寂、几周内全炸"的伪叙事，扭曲艺术家真实流散史。播头默认 `t=max` 等于现在，初始载入跟改造前像素级一致——这是不破坏现有快照测试的必要条件。**超出 cutoff 的元素 `dim opacity 0.15` 不 hide**——保留"未来的鬼影"，让 archive 的边界本身可见（呼应原则 4「缺失数据不藏」的扩展：未来即"尚未发生的缺失"）。共享的播头状态和点击区见下方。
 8. **状态编码用 stroke / pattern / X，不用色彩（M2, v1.6.x 起）**：viz 单色铁律不变，但增加了 4 个视觉轴讲"作品跟艺术家关系"的故事：`fill="none" + stroke-foreground`（**held** — 在艺术家手里：in_studio / in_production）/ `fill={url(#pattern-dots)}`（**external** — 在外但艺术家仍持有：at_gallery / at_museum / in_transit）/ `solid fill-foreground`（**departed** — 已离开艺术家：sold / gifted）/ 独立 `<g>` X 叠加（**degenerate** — lost / damaged，在任一桶之上叠加，`pointer-events-none` 不阻挡点击）。聚合规则：per-artwork 按"最外溢优先级" held → external → departed，独立 X 由任一 degenerate edition 触发。判断走 `OWNERSHIP_STATUS_MAP: Record<EditionStatus, ...>`，TS 强制覆盖（新增 status enum 会编译失败，不会沉默漏分桶）。**绝对不要回退到色彩区分 status**——色彩破坏 brutalist 调性，且 9 个 status 用色无解。**`fill="none"` 元素必须显式 `pointerEvents="all"`**——SVG 默认 `visiblePainted` 让空心 rect/circle 只在 stroke 响应 click，用户体验是"必须精准点到边框"。Strata held / unknown-year block 和 Markets noPrice 圆点都受影响；修复加 `pointerEvents="all"` 让 geometric bounding box 全响应，守护测试 `StrataView.test.tsx`/`MarketsView.test.tsx` 各一条 assertion。
 9. **缺失态画出来，不 silent drop（M2 强化原则 4）**：以前 viz 工具把"无法解析"的数据 silent filter（year 不可解析 / sold 无价 / 无 location_id 的 edition），现在改成画**专属的 stroke-only 区域**承载它们——Strata 最右"unknown year" 列、Markets 底部"no price" lane、Diaspora 最外圈 ghost 环。这些区域的形状都是 stroke-only outline（`fill="none"`），跟 ownership held 视觉同义但语义不同（held=数据完整但还在手里；缺失=数据维度不存在）。**缺失态优先级 > ownership 桶**——unknown-year 列里即使 ownership=departed 也强制 stroke-only，因为这件作品"没法被放在时间地图上"是更基础的事实。时间播头不过滤这些区域（缺失=时间维度不存在）。
-10. **图例跟视觉编码同步（M2.5, v1.6.x 起）**：viz 加了任何新视觉编码轴（pattern / stroke / X / ghost ring 等），必须同步往该 view 的 Legend 里加 glyph + i18n 文案。glyph 必须是真实元素的精确视觉复刻（同 fill / stroke / pattern），不用 emoji 或 Lucide icon——legend 跟数据说同一种语言。Strata 和 Markets 的 Legend 放在 SVG 下方、info bar 上方；Diaspora 的 Legend 保留 M2.5 之前的位置（stat bar 之后、SVG 之前）。i18n key 走各 view 自己段 `*.legend.*`，**绝不跨 view 借**——CLAUDE.md ticking bomb pitfall。如果未来某 view 又加新 ownership 桶或新缺失态，**忘了加 Legend 就等于 viz 上又出现一种"不知道是啥"的形状**，这种债比代码债更难还。
+10. **图例跟视觉编码同步（M2.5, v1.6.x 起）**：viz 加了任何新视觉编码轴（pattern / stroke / X / ghost ring 等），必须同步往该 view 的 Legend 里加 glyph + i18n 文案。glyph 必须是真实元素的精确视觉复刻（同 fill / stroke / pattern），不用 emoji 或 Lucide icon——legend 跟数据说同一种语言。Strata 和 Markets 的 Legend 放在 SVG 下方、info bar 上方；Diaspora 的 Legend 在电脑上位于 stat bar 之后、地图之前；手机上在地图之后，先看到图。i18n key 走各 view 自己段 `*.legend.*`，**绝不跨 view 借**——CLAUDE.md ticking bomb pitfall。如果未来某 view 又加新 ownership 桶或新缺失态，**忘了加 Legend 就等于 viz 上又出现一种"不知道是啥"的形状**，这种债比代码债更难还。
 
 ---
 
@@ -35,9 +35,54 @@
 ### 容器规范
 
 - `Layout.tsx` 给 `/visualize` 路由配 `max-w-7xl + mx-auto`（4 个 view 都需要宽幅），**不带 padding**
-- `Visualize.tsx` 自己加 `px-4 lg:px-8 py-6` —— 因为 Layout 不带 padding，所以这里不冗余
+- `Visualize.tsx` 自己加 `px-4 lg:px-8 py-3 lg:py-6` —— 因为 Layout 不带 padding，所以这里不冗余
 - **断点约定**：`lg:` (1024px) 而非 `md:` (768px)。与 [style-guide 响应式断点](style-guide.md#响应式断点) 一致 —— 项目里 `lg:` 是移动端/桌面端分界的核心断点，`md:` 在导航/布局相关的场景禁用。Visualize 守护测试 `Visualize.test.tsx` 断言容器 className 含 `lg:` 不含 `md:`。
 - 重构时**不要**把 padding 移进 Layout（其他页面 padding 各异，Dashboard 用 `p-4 sm:p-6 lg:p-8`，Artworks 用 `p-6`，统一到 Layout 会破其他页面）
+
+### 手机与电脑分开处理
+
+分界是 `lg:`（1024px）。iPhone Duo 的每种姿态（外屏竖 382×678、展开竖 669×869、展开横 867×594）都属于"手机"。纯样式差异写 Tailwind；要换画布几何、DOM 顺序或操作方式时用 `src/hooks/useMediaQuery.ts` 的 `useIsCompact()` / `useIsShort()`。
+
+**排版**
+
+| | 手机（< lg） | 电脑 |
+|---|---|---|
+| SVG 画布 | 等于容器实际宽度（`useElementSize`），**1 单位 = 1 CSS px**，字号 11 | 800 单位的 viewBox 等比放大到容器宽，字号 9 单位 |
+| 页面标题 / 副标题 | 只给屏幕阅读器（导航栏已写明当前页） | 显示 |
+| 视图说明文字 | 移到图的后面 | 标题下方 |
+| 选项卡 | 吸顶 | 在文档流里 |
+| 统计数字（Markets） | HTML 表格 | SVG 列内 |
+
+- **不要让手机重新走 `viewBox` + `w-full` 等比缩小**：800 单位压进 350px 时字只剩 4px，这是 2026-12 改版的起因。几何由纯函数 `layoutStrata` / `layoutMarkets` / `layoutTerminal` 按宽度算，改它们要看各自的测试。
+- **矮横屏**用 Tailwind 变体 `short:`（`src/index.css`，条件与 `useIsShort` 相同：< 1024px、横向、高 ≤ 700px）。底部导航变矮、信息条改成靠边的小卡片。条件必须带横向，否则 Duo 外屏竖放（678px 高）会误伤。
+- 触控目标 < lg 至少 44×44px。`Button` / `IconButton` 默认尺寸是 `size-11 md:size-10`，在 867px 宽的 Duo 上会变成 40px，所以这里的按钮都补 `md:size-11`。
+
+**操作**
+
+| | 手机 | 电脑 |
+|---|---|---|
+| 图里的元素 | 点一下选中，信息条贴着底部导航显示名字；点信息条里的那一行才打开 | 悬停看信息，单击直接打开（Diaspora 的机构和买家是钉住）。iPad 横屏、触屏笔记本上手指点也一样 |
+| 点偏了 | 取离手指最近的元素，偏 22px 以内都算；叠在一起时再点一次换下一个 | 精确命中 |
+| Terminal | 点一行直接打开（一行就是一个 44px 左右的触控目标） | 同左 |
+
+- **手指点击不看 DOM 命中了谁**（`useTouchTap.ts`）：元素的 `onClick` 里 `if (isTouchTap()) return;` 放行冒泡，由 SVG 根节点用 `nearestTargets` 找最近的。坐标取自 `pointerdown`，不要用 `click` 自己的坐标，Chrome 会把手指的 click 挪到它猜的元素上。
+- **先选中再打开只在 < lg 生效**：≥ lg 信息条在图下面、常常在屏幕外，手指第一下只选中的话看起来像没反应。所以 `isTouchTap()` 要同时看布局和输入设备。
+- **悬停看 `isTouch()`，不看布局**：手指点完浏览器会补发 `mouseenter`，不能当悬停；鼠标一动（`pointermove`）或按了键就认回鼠标。移出时不加判断，一律清掉，否则信息会一直停在旧元素上。
+- **选中后 350ms 内画面不动、信息条不接触摸**（`DOUBLE_TAP_SETTLE_MS`）：信息条弹出来的位置常常就在手指下面。不等的话，双击的第二下会点开信息条里的某一行，或者因为页面滚走而落在图外面。
+- **信息条 `InfoDock` 必须是视图根节点的最后一个子元素**，手机上用 `sticky bottom-0`。不要改成 `fixed` 或再加导航高度：`<main>` 的底部 padding 已经让开了导航。选中的元素被它挡住时，`useRevealAboveDock` 等双击时间过了再把页面滚一点。
+- **WebKit 的两个坑**：`foreignObject` 里透明的 input / button 命中位置算不对，所以指针事件只挂在 SVG 图形或 SVG 外面的 HTML 上；`touch-action` 只在 SVG 根元素或 HTML 元素上生效，写在内部 `<rect>` 上无效。
+
+**返回时回到原处**
+
+- 滚动位置：`<main>` 才是滚动容器，浏览器管不到，由 `useMainScrollRestoration`（挂在 `Layout.tsx`，全站生效）处理。点进新页面从顶部开始，返回 / 前进恢复离开时的位置，内容还没长出来就等它。**作品和版本列表不在内**：它们是虚拟列表，有自己的滚动容器，返回时仍从顶部开始。
+- 选中的元素、Terminal 分组、Diaspora 镜头：`useHistoryState` / `useHistoryRecord` 按历史记录存在内存里。返回时还在，重新点进来是初始状态。不进 URL。
+
+**断网**
+
+- 已有缓存时刷新失败，图照常显示，只在选项卡下面写一行"数据是什么时候的"（`visualize.stale`）。没有任何数据才显示错误和重试。
+- 登录过期又没网：`useAuth` 先用本机存着的身份打开缓存（断网立即、网慢 3 秒后），联网后自动换成新会话，并把所有查询重取一次（刚联网时 SDK 有 60 秒不刷新 token，这期间的请求会被拒绝）。真正登出或 refresh token 失效仍然回登录页。
+- 断网时查询不重试、直接报错（`queryClient.ts`）。重试会被暂停，页面拿到的是"没有数据也没有错误"，会显示成空列表。首页、作品、版本页跟这里一样：有缓存就显示缓存，没有才显示错误。
+- 断网时点登出只登出这台设备。缓存的查询 key 不带用户 id，所以登出或换账号时整个清空。
 
 ---
 
@@ -60,43 +105,42 @@ const [artworksRes, editionsRes, locationsRes, historyRes] = await Promise.all([
 
 ## 共享组件
 
-### Time scrubber 架构（M1 + M1.5）
+### Time scrubber 架构（M1 + M1.5，2026-12 重做输入层）
 
-播头**逻辑共享、视觉各自**——以前 `Timeline.tsx` 是一个通用 widget 浮在 chart 上方（M1），M1.5 重做成"hook + view-specific ribbon" 让 scrubber 变成 chart 自己的一部分。
+播头**状态和输入共享、视觉各自**。四层：
 
-**`src/components/visualize/useTimelineScrubber.ts`** —— 纯逻辑 hook，单一职责：
+| 文件 | 职责 |
+|---|---|
+| `useTimelineCutoff.ts` | 播头停在哪、是否在播放、读写 URL `?t=` |
+| `useTimelineScrubber.ts` | 播放时的 rAF 推进（全程 6 秒），不碰 URL |
+| `TimelineScrubSurface.tsx` | 点击 / 拖动区 + 键盘用的隐藏 `<input type="range">` |
+| `TimelinePlayButton.tsx` | 播放按钮，HTML 元素，在 SVG 外面 |
 
-```ts
-interface UseTimelineScrubberResult<T> {
-  isPlaying: boolean;
-  togglePlay: () => void;
-  currentIdx: number;
-  setIdx: (idx: number) => void;
-  enabled: boolean;  // false when values.length <= 1
-}
-```
-
-包含 rAF play (6s)、index 推进、cancel-on-unmount、`enabled = values.length > 1` 单点隐藏判断。**不接 URL/view state**——URL `?t=` 解析与写入留在各 view 的 useSearchParams 自管。
+**拖动和播放途中不写 URL，松手 / 停下才写**：WebKit 限制 `history.replaceState` 的频率，超过就抛 `SecurityError`，时间轴从此失灵；而且每写一次整页都要重新渲染。播放结束停在最新。
 
 **`StrataTimelineRibbon.tsx` / `MarketsTimelineRibbon.tsx`** —— 视觉层，**SVG 内嵌**（作为父 view SVG 的 `<g transform="translate(...)">` 子节点），跟主 chart 共享 viewBox + 坐标系。**两个 ribbon 视觉故意不同步**——各自贴合自己 view 的数据语义：
 
 - **Strata ribbon = 地层切片**：年份标签本身就是 tick marks，垂直对齐到下方 swimlane 的 year 列。`▼` marker 落在对应年份，**marker 下方一条 dashed 垂直参考线**（`stroke-dasharray="2 3" opacity=0.3`）穿过整个 strata 区域——"现在的切片在哪"立刻可见。Strata 的 X 轴本来就是 year，scrubber 跟 chart X 轴**几何同源**，drop line 有真实对应。
-- **Markets ribbon = 活动密度直方图**：顶部一个迷你 chart（`buildActivityHistogram` 按年/月分桶 + 显示 count 高度），bin 高 = 该时段交易笔数。cutoff 之后的 bin 走 `FUTURE_OPACITY = 0.15`（跟 dot dim 同步）。`▼` marker 在 ribbon 内，**不向下穿透 chart**。Markets X 轴是 nominal（货币），跟时间正交——drop line 在 Markets 里没有几何对应，强加只是视觉噪音。histogram 本身让 idle 态有信息密度（一眼看到哪几年是市场高峰、哪几年沉寂），跟 Strata ribbon 的"信息密度低、靠 drop line 表达 state"形成对照。Marker x 用**连续时间映射**（`(currentMs - minMs) / span * width`）而非 index-step，让 marker 跟 histogram bin 在时间轴上对齐。caption（marker 当前位置的 "YYYY-MM" 标签）独占 ribbon 顶部一行（`TOP_LABEL_H = 12`），物理上**在** histogram 区之上，不会被 max-count 的 bar 同色遮挡（v1.6.x 修复）。caption.x 在 marker 落到 ribbon 两端时做 clamp（`Math.max(CAPTION_HALF_W, Math.min(axisWidth - CAPTION_HALF_W, markerCx))`，半宽 24px），避免 textAnchor="middle" 文字伸出 `[0, axisWidth]` 边界压到兄弟元素（左侧 currency label 列 / 右侧 Play 按钮）；marker 三角和 overlay 不参与 clamp，仍严格落在 `markerCx` —— **caption 视觉读得到 优先于 跟 marker 像素级对齐**。
+- **Markets ribbon = 活动密度直方图**：顶部一个迷你 chart（`buildActivityHistogram` 按年/月分桶 + 显示 count 高度），bin 高 = 该时段交易笔数。cutoff 之后的 bin 走 `FUTURE_OPACITY = 0.15`（跟 dot dim 同步）。`▼` marker 在 ribbon 内，**不向下穿透 chart**。Markets X 轴是 nominal（货币），跟时间正交——drop line 在 Markets 里没有几何对应，强加只是视觉噪音。直方图按**每一笔成交**计数，播头能停的地方才是去重后的日期。histogram 本身让 idle 态有信息密度（一眼看到哪几年是市场高峰、哪几年沉寂），跟 Strata ribbon 的"信息密度低、靠 drop line 表达 state"形成对照。Marker x 用**连续时间映射**（`(currentMs - minMs) / span * width`）而非 index-step，让 marker 跟 histogram bin 在时间轴上对齐。caption（marker 当前位置的 "YYYY-MM" 标签）独占 ribbon 顶部一行（`TOP_LABEL_H = 12`），物理上**在** histogram 区之上，不会被 max-count 的 bar 同色遮挡（v1.6.x 修复）。caption.x 在 marker 落到 ribbon 两端时做 clamp（`Math.max(CAPTION_HALF_W, Math.min(axisWidth - CAPTION_HALF_W, markerCx))`，半宽 24px），避免 textAnchor="middle" 文字伸出 `[0, axisWidth]` 边界压到兄弟元素（左侧 currency label 列 / 右侧 Play 按钮）；marker 三角和 overlay 不参与 clamp，仍严格落在 `markerCx` —— **caption 视觉读得到 优先于 跟 marker 像素级对齐**。
 
 **这条原则不要回退**：Markets ribbon 不要"为对齐 Strata 风格"而加 drop line——viz 不同 view 用不同视觉词汇是回应数据语义不同。Strata 和 Markets 都用同一个 `useTimelineScrubber` hook（共享逻辑），但视觉各自。
 
-**交互**：
+**交互**（两个 ribbon 共用 `TimelineScrubSurface`）：
 
-- **Strata ribbon**：透明 `<input type="range">` 嵌在 SVG `<foreignObject>` 中覆盖 ribbon 区域 → native a11y / 键盘 / 触屏全免费；SVG marker / drop line 跟随 input value 渲染。Strata X 轴本身是 `yearRange[]`（**离散等距**），idx 跟年份是同一映射，native range thumb 跟 marker 几何同步，没有偏移。
-- **Markets ribbon（v1.6 修复点击偏移）**：Markets 用**连续时间映射**（marker / histogram bin / tick label 都按 `(ms - minMs) / span * axisWidth` 算），但 sale dates 是**不等距**的（稀疏停留点）。如果走 native `<input type="range">` 的 idx 离散映射，点击屏幕 X → 浏览器按 idx 比例算 thumb → 触发 `dates[idx]` 反算 marker 连续时间位置 → 用户看到的"点击的地方"和"marker 落点"永远偏移。修复用自建 SVG `<rect data-testid="markets-ribbon-click-overlay">` 接管 pointer：`onPointerDown/Move/Up` 读 `getBoundingClientRect()` 算 `clientX → ratio → targetMs`，扫 `dates[]` 选最近的 ISO date 调 `onDateChange`。`setPointerCapture` 让 drag 拖出 rect 边界仍连贯。原 `<input type="range">` 保留在 DOM 里但 `pointer-events: none`，**只服务键盘 a11y**（Tab focus + ← → 步进 + screen reader 读 aria-valuetext）。overlay rect width = `axisWidth`，绝不延伸到 `playBtnX` 之后，不抢 Play 按钮的点击。Play 按钮也在独立 `<foreignObject>` 里，纯 Lucide `Play` / `Pause` icon 无边框。
+- 指针走一块透明 `<rect>`：读 `getBoundingClientRect()` 把 `clientX` 换算成轴上的位置，再由各 ribbon 的 `pick(x, slop)` 选最近的值。换算方式各自不同：Strata 是等距的年份列，Markets 是连续时间轴上不等距的成交日。**不要让 `<input type="range">` 直接接指针**：它按序号等分，日期不等距时点击处和 ▼ 对不上；WebKit 里位置还会整体偏移。
+- input 留在 DOM 里但 `pointer-events: none`，只服务键盘和屏幕阅读器。
+- 触摸：横向移动超过 8px 才算在拖；竖向滑动交给浏览器滚页面，浏览器发 `pointercancel`，一个值都不改。外层 SVG 根元素必须有 `touch-action: pan-y pinch-zoom`。
+- 还没开始拖就被拿去滚页面，不调 `onCancel`：正在播放的话不能因为手指滚页面就停。
+- 鼠标点过之后焦点交给 input，可以接着按 ← → 一格一格走；焦点框等按了键才画。
+- 手机上 ribbon 整条 44px 高，播放按钮放在标题行；电脑上叠在 ribbon 右端。按钮是固定像素、画布会缩放，轴的右端用 `playButtonRoom`（`timelineLayout.ts`）换算着让位，打开聊天栏把图挤窄时也不会盖住 ▼。
+- **ribbon 是 SVG 里的第一个元素，播放按钮在 SVG 前面**：键盘用户不用先走完上百个方块。
+- 播放途中每一帧都读最新的 `values` / `onChange`，不用开播那一刻的闭包，否则会把途中清掉的选中项写回 URL。
 
-这条原则也要记住：Markets 跟 Strata 在 pointer 接入策略上**故意不同**，因为底层时间映射不同。任何"统一两个 ribbon 的输入实现"的重构必须先承认这一点。回退到 Markets 直接用 native range 会让点击偏移 bug 再次出现。
-
-**SVG 高度调整**：两个 view 都加 `RIBBON_H + RIBBON_GAP = 40px` 的顶部空间，原有 history burst bar / currency header / 散点区 / noPrice lane 都顺延 `ribbonOffset` 像素。**单点数据时 ribbon 不渲染、offset=0**，原视觉零 regression。
+**SVG 高度**：单点数据时 ribbon 不渲染，原来的位置收掉。
 
 **i18n** 走 `visualize.timeline.*` 共享段（Timeline 是真共享 widget，CLAUDE.md "跨 view 借文案" pitfall 针对的是把 view A 文案塞进 view B，跟共享组件不冲突）。Keys：`play` / `pause` / `reset` / `current` / `rangeLabel` / `ariaSlider` / `dimmedHint`。
 
-**守护测试**：`useTimelineScrubber.test.ts`（8）+ `StrataTimelineRibbon.test.tsx`（9）+ `MarketsTimelineRibbon.test.tsx`（9）+ 各 View 的 "Timeline 渲染 / 单一年份不渲染 / 默认 t=max 不 dim / scrub 后 dim" 等。**`data-testid="visualize-timeline"` 和 `visualize-timeline-current` 保留在新 ribbon 上**——M1 → M1.5 重构期间所有 view-level 测试 0 regression 的关键。
+**守护测试**：`useTimelineCutoff.test.tsx` + `TimelineScrubSurface.test.tsx` + `useTimelineScrubber.test.ts` + 两个 ribbon 的测试 + 各 View 的 "Timeline 渲染 / 单一年份不渲染 / 默认 t=max 不 dim / scrub 后 dim" 等。**`data-testid="visualize-timeline"` 和 `visualize-timeline-current` 保留在新 ribbon 上**——M1 → M1.5 重构期间所有 view-level 测试 0 regression 的关键。
 
 ### Legend（图例，M2.5）
 
@@ -108,7 +152,7 @@ interface UseTimelineScrubberResult<T> {
 - **Markets**：2 项 — priced（solid circle）/ noPrice（stroke-only circle）
 - **Diaspora**：7 项 — studio / gallery / museum / private_collection / other（按 location.type 染 opacity）+ `│` + anonymous（灰实心 dust，呼应 v1.6.x 第二轮升级）+ `│` + untracked（空心圆，呼应 ghost editions inbox 视觉）
 
-位置：Strata + Markets 的 Legend 在 SVG 下方、info bar 上方，作为 `border-t` block；Diaspora 的 legend 保留 M2 之前的位置（stat bar 之后、SVG 之前），现在含 anonymous + untracked 两个非 type chip（v1.6.x 第二轮三档视觉词汇）。
+位置：Strata + Markets 的 Legend 在 SVG 下方、info bar 上方，作为 `border-t` block；Diaspora 的 legend 在电脑上位于 stat bar 之后、地图之前，手机上在地图之后，含 anonymous + untracked 两个非 type chip（v1.6.x 第二轮三档视觉词汇）。
 
 i18n keys 走各 view 自己段：`strata.legend.*` / `markets.legend.*` / `diaspora.legend.*`。Glyph 颜色用 `currentColor` / `fill-foreground` / `stroke-foreground`，dark mode 自动适配。
 
@@ -119,6 +163,7 @@ i18n keys 走各 view 自己段：`strata.legend.*` / `markets.legend.*` / `dias
 - Strata：`?view=strata&t=2024`（year，整数）
 - Markets：`?view=markets&t=2024-03-15`（ISO date 字符串）
 - Cross-view selection：`?sel=artwork:UUID`（M3a，v1.6.x 起）
+- 只在松手 / 停止播放时写 `t`，拖动途中不写
 - `cutoff === max` 时**自动删除** `t` 参数（默认态 URL 干净）
 - selection 为空时**自动删除** `sel` 参数（默认态 URL 干净）
 - **切 view 时 `Visualize.setView()` 调 `next.delete('t')`**：Strata 的 year 跟 Markets 的 date 不能共享 `t` 语义；重置 = max 是最简单且无歧义的选择。Diaspora / Terminal 不读 `t`，切回 Strata/Markets 也从 max 开始。`sel` 跨 view 共享，**切 view 时不清** —— 选中作品的轨迹在所有视图都看得见才是 trace 的意义。
@@ -144,7 +189,7 @@ URL state：`?sel=artwork:UUID`（key=`sel`，value `${kind}:${id}`）。解析�
 **Parent 接入 (`Visualize.tsx`)**：parent 调 `useVisualizationSelection()`，把 `selectedArtworkId` + `onArtworkSelect` 作为 prop 传给 4 个 view。4 view 签名一致，prop 都是 `(selectedArtworkId: string | null, onArtworkSelect: (id: string | null) => void)`。当前 view 实现里 `onArtworkSelect` 只占位 —— Strata / Markets / Terminal 点击仍走 navigate（不自动 setSelection），因为跳走详情页后 selection 视觉就看不到了。selection 主要的入口是 **URL state 带进来**（外部链接 `?sel=artwork:UUID`、浏览器 back / forward 保留 query）+ 顶部 **selection chip × 按钮清**。
 
 **各 view 渲染**：
-- **Strata**：选中 artwork 的方块（含 unknown-year 列）在 `OwnershipBlock` 之上加 `<rect>` dashed ring：`stroke-foreground stroke-dasharray="2 2" pointer-events-none`。其他方块不变（不 dim 别的 lane —— 跟 lane pin 状态机正交）。`data-testid="strata-selection-ring-{artworkId}"` 给测试用。
+- **Strata**：选中 artwork 的方块（含 unknown-year 列）在 `StrataBlock` 上加 `<rect>` dashed ring：`stroke-foreground stroke-dasharray="2 2" pointer-events-none`。其他方块不变（不 dim 别的 lane —— 跟 lane pin 状态机正交）。`data-testid="strata-selection-ring-{artworkId}"` 给测试用。
 - **Markets**：选中 artwork 的所有散点 r × 1.5 放大 + dashed ring 包外圈。noPrice lane 也支持。`data-testid="markets-selection-ring-{editionId}"`。
 - **Terminal**：选中 artwork 的所有行加 `bg-foreground/10 shadow-[inset_2px_0_0_0_var(--foreground)]`（**用 box-shadow 不用 border**：border 会让该行宽度差 1px 破坏 `<pre>` 等宽字符流）。`data-testid="terminal-selected-row-{editionId}"`。
 - **Diaspora**：选中 artwork 的所有 editions 归类到哪些 node（location / named_private），这些 node 加 dashed ring + 从 artist center 画 dashed edge 到它们。**anonymous 节点不加 ring**（聚合圈无个体性）。`data-testid="constellation-selection-ring-{...}"` + `constellation-selection-edge-{...}`。
@@ -176,18 +221,18 @@ URL state：`?sel=artwork:UUID`（key=`sel`，value `${kind}:${id}`）。解析�
 - **横向 swimlane，每 type 一条带**：当前实现（重设计自 v1.5）。type 身份完全由行位置承担——所有方块统一 `fill-foreground`，默认 `opacity-[0.65]`，hover 升至 `opacity-100`。**不要**改回"颜色/透明度区分 type"——type 数量可能超过 10 种，单色 + opacity 区分不开。
 - **方块用 `<g role="button" tabIndex={0}>` 包裹 `<rect>` 而非裸 `<rect onClick>`**：跟 Diaspora 同模式——screen reader 读得到，键盘 Enter / Space 触发 navigate，aria-label 拼装 `{type} · {year} · {title}`。`<rect>` 只负责视觉，事件挂 `<g>` 上。`a.id` 缺失就标 `aria-disabled` + `tabIndex=-1` 不 navigate（理论上 DB NOT NULL，但 schema 类型可空时防御）。
 - **dark 模式对比度走 Tailwind dark: variant**：默认 `opacity-[0.65] dark:opacity-[0.8]`；其它 lane 暗化 `opacity-[0.3] dark:opacity-[0.4]`；focused lane + hovered block 一律 `opacity-100`。**不要**用 SVG `fillOpacity` attribute——它独立于 Tailwind dark mode，dark 下方块会比 light 模式更暗、不容易看清。
-- **响应式宽度：`className="w-full"` + `viewBox`**：跟 Diaspora 同模式。`CANVAS_W` 仍按 `LABEL_W + yearCount * 20 + RIGHT_PAD` 算，决定 viewBox 逻辑尺寸；SVG 渲染时不设 `width` 属性，靠 `w-full` 撑满容器。外层 `overflow-x-auto` 留作极端窄屏兜底（实际很少触发）。
-- **touch hover 不卡 stuck**：方块用 Tailwind 的 `hover:opacity-100`（默认 gated 在 `@media (hover: hover) and (pointer: fine)`），touch 设备 tap 不触发 hover、直接 navigate。JS 侧 `hoveredArtwork` / `hoveredLane` 状态仅驱动底部 tooltip 信息条，触摸 tap 也不会让该状态卡住（mouseenter 在 touch 上通常不持久 fire）。
-- **带高 = log1p(count) 归一化**：`SWIMLANE_MIN_H=16` / `MAX_H=64`。Installation(115) 占 64px，单件 type 仍有 16px 可辨识，两个数量级落差不会让小 type 消失。
+- **宽度由 `layoutStrata` 决定**：电脑 800 单位起（年份多时加宽），手机等于容器宽度。< 600px 时类型名放到带的上方，把左侧 150px 还给年份列；每列至少并排两个方块，带高按最挤的一格算，保证不溢出到下一年。同一格的方块在年份列里居中，跟时间轴刻度对齐。手机上年份再多也全部放进屏幕宽度，宁可方块变小（最小 2px）；年份数字由 `visibleYearLabels` 决定写哪些，放不下时从每 5 年放宽到每 10 / 20 / 50 年。
+- **手机上选中的单位是"一格"（类型 × 年份），不是单个方块**：方块只有 7–10px，手指点不准。点一格后信息条列出这一格的所有作品，每件一行 44px，点哪件开哪件。点类型名是 pin 整条带。电脑上仍是单击方块直接打开。
+- **带高 = log1p(count) 归一化**：电脑 `16`–`64`。Installation(115) 占 64px，单件 type 仍有 16px 可辨识，两个数量级落差不会让小 type 消失。
 - **列出所有 distinct type，含 `null`**：`null` 归入字面 key `__untyped__`，显示为 `(untyped)` swimlane（跟 Terminal 的"null 不藏"美学一致）。**不要**把 type 归到 "other" 桶——分类多样性是真实数据。
 - **缺失年份保留空列**：x 轴是真正的时间轴（不是密度图）。2014 没作品也画一个空 column，肉眼能看到节奏。
 - **year range 锚定到 start year**：`'2014-2015'` → 堆到 2014 列。range 内不重复堆，保持每个作品在档案里只有一个位置。
 - **stack 满了水平蔓延**：同一 (type, year) 多个作品先竖直堆，行满了 col 右移一格 row 重置——确保多作品 cell 不溢出 swimlane 边界。
 - **顶部断层条**：history 月度密度作为单独的 SVG 层。85/87 条历史挤在 2026 年三个月——这是数据自己的故事，做成视觉断层就让"档案在 2026 年突然出现"立得住。
 - **跟 Markets 视觉对称**：Markets 是垂直列 × 散点；Strata 是水平带 × 方块。两者镜像。
-- **时间播头（M1）**：顶部 `Timeline` scrubber 按 `artworks.year` 播——artistic time 而非 `created_at`（后者跟 history 同病：录入时间集中在 2026）。超出 cutoff 的方块走 `BLOCK_FUTURE_CLS = 'opacity-[0.15]'`——dim 不 hide，保留"未来鬼影"。`values` 数组复用 `yearRange` 已算好的连续年份列（含空年份），跟 swimlane x 轴一致。
-- **Ownership 编码（M2）**：方块走 `OwnershipBlock` 组件按 `getArtworkOwnershipState(artwork, editions)` 四态渲染：`held` = `<rect fill="none" stroke-foreground strokeWidth=1.5>`；`external` = `<rect fill={url(#viz-strata-pattern-dots)}>`（pattern 在 SVG `<defs>` 内定义，id 命名空间隔离避免跨 view 撞名，`<circle>` 用 `currentColor` 由 Tailwind dark mode 自动适配）；`departed` = `<rect fill-foreground>`；degenerate 是独立 `<g data-mark="degenerate">` 叠加两条对角 `<line>`（80% 边长、`opacity=X_MARK_OPACITY`、`pointer-events-none`）。播头 dim 通过 `BLOCK_FUTURE_CLS` 叠加在以上之上——它改 opacity，不动 fill/stroke，两条轴正交。
-- **Unknown year 列（M2）**：year 无法解析的作品收进最右侧的 `UNKNOWN_YEAR_KEY = '__unknown_year__'` 列（`getUnknownYearArtworks(artworks)` 抽出），列头单字符 `?` opacity 较低。该列所有方块强制 `forceStrokeOnly={true}`——**缺失态优先级 > ownership 桶**（"无法被放进时间地图"是比"是否离开艺术家"更基础的事实）。时间播头不过滤此列。`data-unknown-year="true"` 给测试断言用。
+- **时间播头（M1）**：顶部 `StrataTimelineRibbon` 按 `artworks.year` 播——artistic time 而非 `created_at`（后者跟 history 同病：录入时间集中在 2026）。超出 cutoff 的方块走 `BLOCK_FUTURE_CLS = 'opacity-[0.15]'`——dim 不 hide，保留"未来鬼影"。`values` 数组复用 `yearRange` 已算好的连续年份列（含空年份），跟 swimlane x 轴一致。
+- **Ownership 编码（M2）**：方块（`StrataBlock.tsx`）走 `OwnershipShape` 按 `getArtworkOwnershipState(artwork, editions)` 四态渲染：`held` = `<rect fill="none" stroke-foreground strokeWidth=1.5>`；`external` = `<rect fill={url(#viz-strata-pattern-dots)}>`（pattern 在 SVG `<defs>` 内定义，id 命名空间隔离避免跨 view 撞名，`<circle>` 用 `currentColor` 由 Tailwind dark mode 自动适配）；`departed` = `<rect fill-foreground>`；degenerate 是独立 `<g data-mark="degenerate">` 叠加两条对角 `<line>`（80% 边长、`opacity=X_MARK_OPACITY`、`pointer-events-none`）。播头 dim 通过 `BLOCK_FUTURE_CLS` 叠加在以上之上——它改 opacity，不动 fill/stroke，两条轴正交。
+- **Unknown year 列（M2）**：year 无法解析的作品收进最右侧单独一列（`StrataView` 里 `year === null` 的格），列头单字符 `?` opacity 较低。该列所有方块强制 `forceStrokeOnly={true}`——**缺失态优先级 > ownership 桶**（"无法被放进时间地图"是比"是否离开艺术家"更基础的事实）。时间播头不过滤此列。`data-unknown-year="true"` 给测试断言用。
 - **Y 轴 Pin 交互（v1.6.x 起）**：Y 轴 swimlane 的 type label 不仅可 hover，也可 **click pin**，让分类持续选中并在底部信息面板显示该 lane 的聚合统计。
   - **State 模型**：`pinnedLane`（持续）与 `hoveredLane`（瞬态）独立存储，`effectiveLane = pinnedLane ?? hoveredLane` 驱动所有 lane 维度的视觉判断（block dim、label opacity）。这样 hover 与 pin **视觉连贯**：hover 临时高亮某 lane，click 把高亮固化；同 label 再点 unpin，不同 label 切换。
   - **可点击 label**：type label 用 `<g role="button" tabIndex={0} aria-pressed={isPinned} aria-label={t('strata.lane.pin.aria')}>` 包裹 `<text>`，`cursor: pointer`，键盘 Enter / Space 触发 toggle。`data-testid="lane-label-{type}"` 给测试用。
@@ -202,24 +247,31 @@ URL state：`?sel=artwork:UUID`（key=`sel`，value `${kind}:${id}`）。解析�
 
 - **每列独立 price scale**（不是全局统一）：CNY ¥50,000 按汇率约 USD $7,000，如果用全局 log scale，CNY 圆会大一倍，造成"中国市场贵"的视觉误导——而实际两者成交价值相近。**独立 scale 只传达列内相对价差，列间比较交给底部 stat 数字**。这条不要改回去。
 - **数据驱动列数**：`CurrencyType` schema 列了 7 种，但只渲染数据里实际出现的，按交易笔数降序。新增货币会自动出现一列，无需改代码。
-- **稳定抖动**：`stableJitter(edition.id, width)` 让同价位散点不重叠，但**确定性**——重渲染不抖动，状态切换不闪。
-- **散点 hover opacity 0.65 → 1.0**（与 Strata 对齐）：单色 + 透明度做"非激活/激活"区分，整个 viz 模块统一这一对常量，不要给 Markets 单独调更暗的默认值（曾经是 0.55，制造了 view 间不一致）。touch device 走 Tailwind `hover:` 修饰符（`@media (hover: hover)`），点 tap 直接 navigate 不会被 hover 状态截胡。
-- **SVG 响应式 viewBox + `className="w-full"`**：不写死 `width` / `height` px。外层 `overflow-x-auto` 兜底窄屏下水平滚动。这样窄屏 (mobile) 自动缩放、宽屏 (desktop) 自动撑满，跟 Diaspora 一致。
+- **横向散开 `spreadDots`**：横轴在列内没有含义，只为了不重叠。大圆先放，每个圆从由 `edition.id` 决定的位置开始找第一个不碰到别人的地方，所以同一份数据每次位置相同。不要改回纯随机抖动，小圆会被大圆盖住点不到。
+- **散点 hover opacity 0.65 → 1.0**（与 Strata 对齐）：单色 + 透明度做"非激活/激活"区分，整个 viz 模块统一这一对常量，不要给 Markets 单独调更暗的默认值（曾经是 0.55，制造了 view 间不一致）。手机上先选中再打开，见「手机与电脑分开处理」。
+- **宽度由 `layoutMarkets` 决定**：电脑 800 单位起（每种货币至少 120），手机等于容器宽度，圆的最大半径不超过半列。手机上中位数 / 总额 / 笔数在图下面的 HTML 表格里（`data-testid="markets-stats"`），列宽 80px 时写在 SVG 里会互相压住。
 - **散点 a11y**：每个圆包一层 `<g role="button" tabIndex={0} aria-label="..." aria-pressed={hovered}>`，Enter / Space 触发 navigate，focus 也走 hover 视觉态。货币列标签内嵌 `<title>` 让 screen reader 念出 "Currency: USD"。模仿 DiasporaView 节点 a11y pattern。
 - **summary 用自己段下的 key**：info bar idle 态走 `t('markets.summary.overview', { sales, currencies })`，**不**复用其他 view 的 summary key——跨 view i18n 借用是 ticking bomb（参见 CLAUDE.md 关于 i18n 隔离的 pitfall）。`Strata` 和 `Diaspora` 各自维护 `*.summary.overview`，结构相似但物理隔离。守护测试 `MarketsView.test.tsx` 的"不借其他 view 的 key"断言。
-- **时间播头（M1）**：顶部 `MarketsTimelineRibbon` 按 `editions.sale_date` ISO 字符串播——transaction time 而非 `created_at`。`values` = `filterSalesByDateCutoff(editions, max)` 取所有 sold + 有 `sale_date` 的 distinct dates 升序；超出 cutoff 的散点走 const `DOT_OPACITY_FUTURE = 0.15`。`sale_date` 缺失的 sold edition **不显示**（保守，不构造伪日期）——这是有意的，跟原则 4「缺失数据不藏」一致：缺日期的成交在播头里就是不存在，回到 t=max 才看见，info bar 总览仍包含它。
-- **ribbon 视觉 = activity histogram，不学 Strata 加 drop line（M1.5 优化）**：Markets X 轴是 nominal（货币），跟时间正交，drop line 在 Markets 里没几何意义。改用顶部活动密度直方图（`buildActivityHistogram` 跨度 ≥5 年 → 年桶；< 5 年 → 月桶；连续轴含空桶；空桶 count=0 不画 bar）+ marker ▼ 在 ribbon 内。bar height = `(count / maxCount) * HIST_AREA_H`，bin 在 cutoff 之后走 `FUTURE_OPACITY = 0.15`（跟 dot dim 同步）。Marker x 用**连续时间映射**对齐 histogram bin。RIBBON_H = 40（比 Strata 高 8px 容 histogram + 标签）。回退到 drop line 等于丢失这个视觉词汇差异，**不要**。
+- **时间播头（M1）**：顶部 `MarketsTimelineRibbon` 按 `editions.sale_date` ISO 字符串播——transaction time 而非 `created_at`。播头能停的地方 = 所有有价成交的 `sale_date` 去重升序；超出 cutoff 的散点走 const `DOT_OPACITY_FUTURE = 0.15`。`sale_date` 缺失的 sold edition 在播头停在最新时正常显示，拖到更早时变淡（不构造伪日期，也不藏）。
+- **ribbon 视觉 = activity histogram，不学 Strata 加 drop line（M1.5 优化）**：Markets X 轴是 nominal（货币），跟时间正交，drop line 在 Markets 里没几何意义。改用顶部活动密度直方图（`buildActivityHistogram` 跨度 ≥5 年 → 年桶；< 5 年 → 月桶；连续轴含空桶；空桶 count=0 不画 bar）+ marker ▼ 在 ribbon 内。bar height = `(count / maxCount) * HIST_AREA_H`，bin 在 cutoff 之后走 `FUTURE_OPACITY = 0.15`（跟 dot dim 同步）。Marker x 用**连续时间映射**对齐 histogram bin。ribbon 高 44。回退到 drop line 等于丢失这个视觉词汇差异，**不要**。
 - **缺价 lane（M2）**：sold 但 `sale_price=null` 的 edition 走主 canvas 下方独立横条 lane，**不进任何 currency 列**（无价无法定位到任何 scale）。`getSalesWithoutPrice(editions)` 抽出，count > 0 才渲染（无缺价时不画空 lane）。Lane label `markets.noPriceLane` (zh: "未记录价格 ({{count}})") + stroke-only `<circle fill="none" stroke-foreground>` jitter 排开；圆点仍可 navigate `/editions/{id}` 保持 a11y pattern。时间播头不过滤此 lane（无价 = 没法按时间播）。pattern id `viz-markets-pattern-dots` 跟 Strata 命名空间隔离。
 
 ### Terminal
 
 - **`<pre>` 而非 `<table>`**：terminal 美学要求等宽字符在 JS 层 `padEnd/padStart` 对齐，table 会引入 DOM 列网格的"结构感"破坏字符流。**这是核心设计原则，未来改 a11y / 响应式都不能动**。
 - **null 显示为 `─`（box-drawing U+2500，非减号）**：缺失本身是信息密度的一部分，不藏。这是档案"诚实"的核心 statement。
-- **group by 存 local state（不进 URL）**：URL 已被 `?view=` 占用；groupBy 是视图内临时偏好，刷新即丢弃符合直觉。
+- **group by 跟着历史记录走（`useHistoryState`），不进 URL**：点进一行再返回，分组还在；刷新或重新进入是默认分组。
 - **状态用 text-foreground / text-muted-foreground 二元区分**（sold/gifted 加重，其他弱化）：替代彩色 status badge，保持单色调性。
 - **数据行键盘可达：`<span role="button" tabIndex={0}>` 而非 `<button>`**：`<button>` 会带 user-agent padding/border/font-family/background，破坏 `<pre>` 内等宽字符流。`span + role=button + tabIndex=0 + onKeyDown(Enter/Space)` 同样满足 WAI-ARIA 可达性 + screen reader 识别。每行附带 `aria-label`（"年份 2024, 类型 Installation, 编号 AAJ-…"）让 SR 用户不必听整行字符流。`focus-visible` 用 outline 取代 hover 背景，键盘焦点视觉可见。
 - **box-drawing 装饰对 SR 隐藏**：分组标题 `╭─ status: sold (5) ╮` 中 `╭─` / `─╮` 属于纯装饰，直接 read out 会变成 "line drawings light arc down and right"。包成 `<span aria-hidden="true">` 后用 `<span role="heading" aria-level={3} aria-label="status: sold (5 items)">` 提供人类可读总结。`separator` 横线同理 aria-hidden。
-- **移动端紧凑字号：`text-[10px] sm:text-xs`**：375px 屏下默认 `text-xs (12px)` 一行 137 字符会爆。小屏先压到 10px 保全部列可见，≥640px 回到 12px。**不**隐藏列（如 location）—— 信息完整性优先，横向滚动作为兜底。
+- **列宽由 `layoutTerminal` 按能放下多少个字符算，7 列始终都在**：
+  - 放得下就一行。位置列太长时先截断它（最短 30 字符）。
+  - 还放不下（Duo 外屏、普通手机竖放）改成两行：编号 / 版数 / 状态 / 价格一行，年份 / 类型 / 位置一行，表头也是两行。
+  - 连两行都放不下才横向滚动。
+  - 可用宽度量 `<pre>` 外面的空 `<div>`，**不要量 `<pre>` 自己**：横向滚动时它会被内容撑宽，量出来又"放得下"，两种排版每一帧来回切，屏幕一直闪。
+  - 字宽用一把 100ch 的尺子量，不要写死像素。字号手机 11px、电脑 12px。不要为了塞下更多而再缩小字号，也不要隐藏列。
+- **表头固定英文 ASCII（`TERMINAL_HEADER`）**：中文字符在等宽字体里占两格，`padEnd` 按一格算会错位。表头吸顶。
+- **行高**：手机单行 30px、两行 44px。单行不到 44px 是有意的：整行都是触控区，再高一屏就看不到几行了。
 - **hover 用 Tailwind `hover:` 修饰符（不再用 React state）**：原实现把 `hoveredId` 存 React state，每次 mouseEnter/Leave 触发 137 行整表重渲染（O(n) per hover）。改用 `hover:bg-foreground/10` CSS-only 后 0 次重渲染，触摸设备也不会卡在"最后 hover"的 stuck 状态。
 - **row.id 防御**：edition.id 在 DB 层是 NOT NULL，但若数据异常（空字符串 / 测试 fixture 错误），不渲染 role=button，避免出现 navigate 到 `/editions/` 死链。
 
@@ -238,7 +290,7 @@ URL state：`?sel=artwork:UUID`（key=`sel`，value `${kind}:${id}`）。解析�
 
   **inbox 二重补全语义**（v1.6.x 第三轮）：anonymous（已售但无买家）与 ghost（未售但无 location）是**同构的档案补全 inbox** —— 都缺一个具体字段，click 都跳 `/editions/:id` 让用户去补。视觉差异仍承担分类（灰实心 vs 空心），但交互一致。
 
-  **ASPECT_X 椭圆化 layout**（v1.6.x 第四轮）：viewBox 改为 **1200×680**（16:9 黄金近似），同时 `TIME_SPIRAL_GEOMETRY.ASPECT_X = 1.55` 让所有 spiral 点的 x 坐标乘以 1.55 —— **R 不变，layout 椭圆化**。第三轮 viewBox 800×760 接近正方形 → 页面容器 ≈ 1280 横宽 vs maxHeight 70vh ≈ 740 横向空间浪费严重；第四轮椭圆 layout 充分利用横向空间。**节点的 organic blob 形状不变**（只对 layout 拉伸，不对 shape 拉伸）；anonymous / ghost dust 仍是规则几何圆。设计逻辑："椭圆化是 organic 哲学的扩展——节点不规则 + 整体不规则圆 = 两层 brutalist organic"。碰撞推开的 chord 检查里 Δx 也乘 ASPECT_X（用真实渲染距离判断），推开后重新算 x 走同样公式，闭环一致。
+  **ASPECT_X 椭圆化 layout**（v1.6.x 第四轮；2026-12 起画布宽度跟着容器宽高比走，拉伸系数由 `aspectXForWidth` 算，1200 宽时仍是 1.55）：viewBox 改为 **1200×680**（16:9 黄金近似），同时 `TIME_SPIRAL_GEOMETRY.ASPECT_X = 1.55` 让所有 spiral 点的 x 坐标乘以 1.55 —— **R 不变，layout 椭圆化**。第三轮 viewBox 800×760 接近正方形 → 页面容器 ≈ 1280 横宽 vs maxHeight 70vh ≈ 740 横向空间浪费严重；第四轮椭圆 layout 充分利用横向空间。**节点的 organic blob 形状不变**（只对 layout 拉伸，不对 shape 拉伸）；anonymous / ghost dust 仍是规则几何圆。设计逻辑："椭圆化是 organic 哲学的扩展——节点不规则 + 整体不规则圆 = 两层 brutalist organic"。碰撞推开的 chord 检查里 Δx 也乘 ASPECT_X（用真实渲染距离判断），推开后重新算 x 走同样公式，闭环一致。
 
   **R 分布**（centered **1200×680** viewBox，v1.6.x 第四轮椭圆化；R 数值仍是径向值，未经 x 拉伸）：
   - R 80–260 → time-spiral（location / named / anonymous dated 全混），x 坐标乘 ASPECT_X
@@ -287,27 +339,32 @@ URL state：`?sel=artwork:UUID`（key=`sel`，value `${kind}:${id}`）。解析�
 - **`firstSaleDate` 聚合规则**：每个 entity 的 `firstSaleDate` = 该 entity 所有 outflow editions 中 `sale_date` 非空值的 **min**（ISO YYYY-MM-DD 字典序与时间序等价）；全部缺 `sale_date` → `null`。`buildConstellation` 在归类同时累加 `saleDates[]`，最后取 min；位置层 `layoutConstellation` 根据这个值决定 entity 落在 dated 时间轴还是 undated 外圈。
 - **只画 location ↔ artist edge**：institution 是首要节点，画 edge 解释"作品流向公共空间"。`namedPrivate` / `anonymous` **不画 edge** —— 用径向位置本身（time-spiral 上的距离 + 外圈 dust）表达 from-artist 关系，否则一团乱麻。selection edges（dashed）是 Phase 2 (M3a) 才加的额外层，在新 time-spiral 布局上同样工作 —— `selectedNodeIds` 计算逻辑不依赖 layout 几何，只依赖 `artworkIds` 关联。
 - **time-spiral 非力导布局**：力导（d3-force 等）需要新依赖 + 迭代仿真 + 每次渲染坐标可能漂移。time-spiral 纯算术 + 笛卡尔坐标，**中心永远是 artist node**，稳定可预期。dated entity 的角度由 `firstSaleDate` 唯一决定 —— 同一份数据每次渲染坐标完全一致。
-- **Label radial anchor 决策**：`dx = x - W/2`；`dx >= 0`（右半圆 + 顶部）→ `textAnchor="start"`，label 放节点右侧 `r + 4` px；否则 → `textAnchor="end"`，label 放节点左侧。比旧版的 `Math.atan2 + Math.cos/sin` 做 polar offset 简单一档，几何含义也更直白（"label 永远长向外"）。
+- **标签只画放得下的（`diasporaLabels.ts` 的 `placeLabels`）**：默认朝外放（右半边在节点右侧，左半边在左侧），那边出界或压到别人就换另一侧，都不行就不画。先放作品多的，正在看的节点一定有名字。放大之后节点拉开，名字会陆续补上。不要改回"全部都画"，窄屏上会糊成一片。
 - **"档案薄"显式声明**：顶部 stat bar 直接写 `27 / 137 editions have known location`，配 stateHint "数据会随系统使用而生长"。**不要把空白藏起来**——薄数据是当前 archive 的真实状态，本身是 statement。
 - **`from_location` / `to_location` 是 name（text）不是 UUID**：构建边时需要 name → id 反向映射。改 schema 时注意（见 `supabase/schema.sql` 的 trigger）。
-- **双态交互：hover = 预览，click = pin**：`hoveredNodeId` 只在无 pin 时驱动预览信息条；`pinnedNodeId` 驱动完整 pin 卡片（位置信息 + edition 列表 + "view all"链接）。两次点同一节点或点 SVG 空白取消 pin。**pin 卡片中每一行 edition（inventory_number · 标题 · status）都是可点击的 `<button>`，navigate 到 `/editions/{id}`；底部 "view all" 按钮 navigate 到 `/editions?locationId={id}`**。这条不要退回到只显示 `<span>` inventory_number 的旧实现。
+- **双态交互：hover = 预览，click = pin**（电脑；手机上点一下就是 pin，匿名点和待补全的圆也先选中再打开）：`hoveredKey` 只在无 pin 时驱动预览信息条；`pinnedKey` 驱动完整 pin 卡片（位置信息 + edition 列表 + "view all"链接）。两次点同一节点或点 SVG 空白取消 pin。**pin 卡片中每一行 edition（inventory_number · 标题 · status）都是可点击的 `<button>`，navigate 到 `/editions/{id}`；底部 "view all" 按钮 navigate 到 `/editions?locationId={id}`**。这条不要退回到只显示 `<span>` inventory_number 的旧实现。
 - **旧 Ghost 环（M2）→ Ghost editions inbox（v1.6.x 第二轮）**：M2 时期的 ghost 是 `aria-hidden` 不可点击的装饰圈（"档案薄"被画出来但用户无法对其行动）。v1.6.x 第二轮升级为 per-edition 可点击的待补全 inbox（见上方"Ghost editions ring"），同时三档视觉词汇正式确立。**`getGhostNodes()` 仍 @deprecated 导出供向后兼容**，但 DiasporaView 内部已切换到 `buildGhostEditions / layoutGhostRing`。顶部 stat bar 现在还多一行 `t('diaspora.stat.untrackedHint', { count })` —— 文字 + 视觉 + 可操作三轨表达同一事实（"档案薄" → 你可以点开去补）。
 - **Edge 状态编码 M2 调研后放弃**：`buildEdges` 把 `edition_history.location_change` 事件聚合成 `{ fromNodeId, toNodeId, count }`，丢失了 per-event 时间与 status 关联；`editions.status` 是 edition 当前状态、不绑定 edge。想画 "已落位 vs 在途" dashed 区分得改回 per-edition 当前 location + 当前 status——**这是 schema/聚合重构而非渲染层叠加**。M2 跳过；M5/M6 重做 edge 数据模型时再加。
-- **pin / unpin / view-all 用 Lucide icon 而非文字**（v1.5.x 起）：hover 预览卡片右上角放 `Pin` icon（`w-3 h-3 opacity-60`），不写"点击固定此节点"——图钉符号本身就是 affordance。pin 激活后，pin 卡片右上角放 `X` 按钮触发 `setPinnedNodeId(null)`，不写"再次点击节点或点击空白处取消固定"——X 按钮是 popover 解除的标准模式。"点击空白处取消" 的 `handleSvgClick` 逻辑**保留代码不删**，只是不再写出来，用户会试。pin 卡片底部 chips 块下方放右对齐的 `ArrowRight` icon button，navigate 到 `/editions?locationId={id}`——取代旧的 "查看此位置全部版本 →" 下划线文字，与右上 `X` 形成 unpin / view-all 的视觉对称。**用 `flex justify-end` 占独立一行而非 `absolute` 定位**——chips wrap 时 absolute 会重叠。aria-label 走 `t('diaspora.pin.unpinAria')` 和 `t('diaspora.pin.viewAllAria')` 给屏幕阅读器。这跟全局原则 6（信息条不引导）配套，不要回退到文字提示。
+- **pin / unpin / view-all 用 Lucide icon 而非文字**（v1.5.x 起）：hover 预览卡片右上角放 `Pin` icon（`w-3 h-3 opacity-60`），不写"点击固定此节点"——图钉符号本身就是 affordance。空心圆和匿名点一点就打开版本页，预览里用 `ArrowRight` 而不是图钉。pin 激活后，pin 卡片右上角放 `X` 按钮取消，不写"再次点击节点或点击空白处取消固定"——X 按钮是 popover 解除的标准模式。"点击空白处取消" 的逻辑（`handleSurfaceClick`）**保留代码不删**，只是不再写出来，用户会试。pin 卡片底部 chips 块下方放右对齐的 `ArrowRight` icon button，navigate 到 `/editions?locationId={id}`——取代旧的 "查看此位置全部版本 →" 下划线文字，与右上 `X` 形成 unpin / view-all 的视觉对称。**用 `flex justify-end` 占独立一行而非 `absolute` 定位**——chips wrap 时 absolute 会重叠。aria-label 走 `t('diaspora.pin.unpinAria')` 和 `t('diaspora.pin.viewAllAria')` 给屏幕阅读器。这跟全局原则 6（信息条不引导）配套，不要回退到文字提示。
 - **长名 label 用 SVG `<title>` 做原生 tooltip**：节点可见 label 超过 18 字符会截断为 16+`…`（避免覆盖相邻节点）。每个 `<g data-node>` 内的第一个子元素是 `<title>{node.name}</title>`，浏览器 hover 节点时显示完整名（中心节点同样处理）。这是无依赖、跨浏览器、零样式开销的方案，不要换成自定义 HTML tooltip。
-- **pin 卡片按钮防御性 `stopPropagation`**：edition 行按钮和 "view all" 按钮的 `onClick` 都调 `e.stopPropagation()`。当前 pin 卡片在 SVG 外不会冒泡到 `handleSvgClick`，但未来重构若把卡片移入 `<foreignObject>`（为了和 SVG 同坐标系联动），点击就会冒泡触发 unpin。预防为主，省得调试。
-- **Zoom 控件 + drag pan（v1.6.x 第十轮）**：38 个 entity + 17 个 anonymous + N 个 ghost 在 1200×680 viewBox 内挤、label 8-9pt 读不舒服，但**九轮的 wheel + pinch + drag 实测体验差**（wheel 跟页面滚动冲突、pinch 灵敏度难调、wheel anchor 在 cursor 处导致 zoom 后定位混乱）。第十轮简化为：
-  - **Zoom 仅靠按钮**：右上角 vertical 控件 `[+] / {N}% / [-] / [↻]`。每次离散 step ×1.25 / ÷1.25，以 viewBox **中心**为 anchor（不再 cursor anchor）。Range `[0.5, 4]`。`canZoomIn` / `canZoomOut` 触底时按钮 disabled。Reset 按钮 `isZoomed === false` 时隐藏。
-  - **Drag pan 保留**：放大后用户必须能看不同区域。mouse / 单指 drag 空白处平移 viewBox。节点上 mousedown 不 trigger pan（保留 click/pin/navigate），用 `closest('g[data-node], [role="button"]')` 判定。
-  - **Wheel / pinch 删除**：第九轮的 `onWheel` + `onTouchStart/Move` pinch 全部移除。Mac trackpad pinch 现在走浏览器默认（缩放页面），不再被 hook 拦截。
-  - **多指 touch 忽略**：单指 drag pan，多指主动 reset pan state（让浏览器默认 pinch 缩页面）。
-  - **i18n**：`diaspora.zoom.inAria` / `diaspora.zoom.outAria` / `diaspora.zoom.resetAria`（无可见文字，只数字百分比 + icon）。
-  - **viewBox 字符串**：每帧 toFixed(2) 减少 React DOM diff churn。
-  - **trade-off**：zoom anchor 固定 viewBox 中心而非 cursor 位置 —— pan 接管 "看局部" 的需求，组合操作 `zoom → drag` 而非一步 `zoom-to-point`。这是为了交互可预期、无冲突。
-  - 守护：`useSvgZoomPan.test.tsx` (11 tests) 覆盖 zoomIn/Out 离散 step / can\* 边界 / 累计上下限 / reset / handlers shape / zoomOut→1 清空 pan。drag pan DOM-level 行为靠浏览器 spot-check（happy-dom 不 layout SVG）。
-- **历史轨迹（删 wheel/pinch 的演化）**：
-  - **第九轮（保留备查）**：wheel + Mac pinch (ctrlKey wheel) + touch pinch + drag pan 全套手势。问题：(1) wheel 跟页面滚动冲突需 preventDefault 让 SVG 区滚轮失效；(2) Mac pinch step 灵敏度（1.03 vs 1.1）难调，pinch 时跳变；(3) anchor 在 cursor 处导致 zoom 后用户难以定位关键节点。
-  - **第十轮（当前）**：按钮 zoom + drag pan，UX 行业 baseline（地图 / Figma 等同 paradigm）。
+- **pin 卡片按钮防御性 `stopPropagation`**：edition 行按钮和 "view all" 按钮的 `onClick` 都调 `e.stopPropagation()`。当前 pin 卡片在 SVG 外不会冒泡到画布，但未来重构若把卡片移入 `<foreignObject>`（为了和 SVG 同坐标系联动），点击就会冒泡触发 unpin。预防为主，省得调试。
+- **缩放和移动：手机、电脑各一套（第十一轮，2026-12，`useMapGestures.ts`）**
+
+  | | 手机 / Duo | 电脑 |
+  |---|---|---|
+  | 缩放 | 双指捏合，围绕两指中点；双击放大到 2.5×，再双击回全图；标题行有 − 百分比 + 按钮 | 触控板捏合或 Ctrl / ⌘ + 滚轮，围绕光标；双击放大；右上角按钮；键盘 `+` `-` `0` |
+  | 移动 | 全图时单指**滚页面**，不动图；放大后单指拖图，松手有惯性；图拖到上下边缘后继续推就滚页面 | 放大后按住拖（从节点上开始拖也行，不会误点）；方向键 |
+  | 普通滚轮 | | 归页面，不拦截 |
+  | 范围 | 1×–6× | 1×–4× |
+
+  - **不能缩到比全图小，也不能把图拖出画框**（`clampCamera`）。按钮每档 1.5 倍；选中了节点时围绕它缩放，否则围绕画面中心。
+  - **放大是把节点拉开，不是把图放大**：位置按倍数走，节点半径按平方根，文字基本不变，所以放大后挤在一起的节点能分开、名字能补上。
+  - 手势挂在包着 SVG 的 HTML `<div>` 上，`touch-action` 全图时 `pan-y`、放大后 `none`。
+  - 浏览器在手指点击后会补发 `dblclick`（两次慢一点的单击也算），`useMapGestures` 触摸后 1 秒内忽略它，否则"点两个节点，图突然放大"。
+  - 捏合后先抬起一根手指，剩下那根要走远 8px 才算拖，150ms 内松手没有惯性，否则刚放大的地方会被甩走。图还在滑时点一下只是停住，不选中。
+  - 放不下的名字留一个空 `<text>`，不卸载：手指如果从名字上开始拖，元素一消失，后面的触摸事件就收不到，图停在半路。
+  - 镜头按历史记录保存，返回时还在。转屏后上限变小（6× → 4×）时读取镜头的地方再夹，不改存着的值。
+- **历史轨迹**：第九轮的 wheel 直接缩放跟页面滚动冲突；第十轮因此删掉了全部手势，只剩按钮和拖动，但手机上拖动没有判断方向，滚页面时会把图拖出画框。第十一轮的要点是**普通滚轮和全图时的单指永远归页面**，只有明确的缩放动作才归地图。改手势前先看 `useMapGestures.test.tsx`。
 
 ---
 
@@ -316,22 +373,27 @@ URL state：`?sel=artwork:UUID`（key=`sel`，value `${kind}:${id}`）。解析�
 | 文件 | 测试 |
 |---|---|
 | `useVisualizationData.test.ts` | 4 — 并行查 4 表 / RLS deleted_at / 聚合 / error 传播 |
-| `useSvgZoomPan.test.tsx` | 11 — 离散 step zoom in/out / can\* 边界 / 累计上下限 / reset / handlers shape / svgRef / zoomOut→1 清空 pan |
-| `strataUtils.test.ts` | 71 — year 解析 / swimlane 分组 + 排序 / `(untyped)` 处理 / 高度 log scale / stack 满了水平蔓延 / `buildLaneStats`（ownership 4 桶 + degenerate OR / edition 链聚合 / yearSpan 空与非空 / untyped 保留 / 兜底 held） |
-| `marketsUtils.test.ts` | 36 — 过滤 sold/有价 / 中位数 / 半径归一化 / 边界 / `filterSalesByDateCutoff`（M1）/ `getSalesWithoutPrice`（M2）/ `buildActivityHistogram`（M1.5 优化：年/月 kind 切换 / 连续空桶 / 同 bin 多命中累加 / maxCount / minISO maxISO） |
-| `terminalUtils.test.ts` | 29 — inventory 自然排序 / edition label 4 种 / location 拼接 / group 分桶 / markets line |
-| `TerminalView.test.tsx` | 11 — 行 role=button + tabIndex / 点击 navigate / 键盘 Enter+Space / 其他键不触发 / 分组 heading + aria-hidden 装饰 / 紧凑字号 class / row.id 防御 / separator 对 SR 隐藏 / Phase 2 selection row highlight（M3a）/ Phase 2 null 不渲染（M3a） |
+| `useMapGestures.test.tsx` | 19 — 镜头运算（夹取 / 定点缩放 / 1:1 平移 / 滚轮倍率）/ 全图单指不拦页面 / 捏合 / 拖动与边缘滚页面 / 双击 / 慢速单击不放大 / Ctrl + 滚轮 / 鼠标拖动不误点 / 捏合后抬手不甩 / 滑动中点一下只停住 / 转屏夹住倍数 / 连按放大 / 按钮和键盘 |
+| `touchSelect.test.tsx` | 10 — 手机上 Strata / Markets / Diaspora 都是先选中再打开、点偏也算 / 选中后短时间内信息条不接触摸、页面不滚 / `touch-action` / ≥ lg 手指直接打开、鼠标悬停恢复 / 时间轴排在图形前面 |
+| `useTouchTap.test.ts` / `diasporaLabels.test.ts` | 3 / 6 — 最近元素和重叠轮换 / 标签放置 |
+| `useTimelineCutoff.test.tsx` / `TimelineScrubSurface.test.tsx` / `TimelinePlayButton.test.tsx` | 5 / 9 / 2 — 松手才写 URL、播放停在最新 / 触摸判断方向、取消、两端可按、键盘和焦点 / 按钮 |
+| `useMainScrollRestoration.test.tsx` / `useHistoryState.test.tsx` | 4 / 1 — 返回恢复位置和状态 |
+| `useAuth.test.tsx` / `queryClient.test.ts` / `cachedOnError.test.tsx` | 9 / 3 / 2 — 断网、慢网、重新联网重取、断网登出、换人清缓存 / 断网直接报错 / 有缓存时不显示错误页 |
+| `strataUtils.test.ts` | 72 — year 解析 / swimlane 分组 + 排序 / `(untyped)` 处理 / 高度 log scale / stack 满了水平蔓延 / `buildLaneStats`（ownership 4 桶 + degenerate OR / edition 链聚合 / yearSpan 空与非空 / untyped 保留 / 兜底 held） |
+| `marketsUtils.test.ts` | 43 — `spreadDots` / `layoutMarkets` / 过滤 sold/有价 / 中位数 / 半径归一化 / 边界 / `filterSalesByDateCutoff`（M1）/ `getSalesWithoutPrice`（M2）/ `buildActivityHistogram`（M1.5 优化：年/月 kind 切换 / 连续空桶 / 同 bin 多命中累加 / maxCount / minISO maxISO） |
+| `terminalUtils.test.ts` | 36 — `layoutTerminal` / `formatRecord` / inventory 自然排序 / edition label 4 种 / location 拼接 / group 分桶 / markets line |
+| `TerminalView.test.tsx` | 15 — 量外框不量 `<pre>` / 行 role=button + tabIndex / 点击 navigate / 键盘 Enter+Space / 其他键不触发 / 分组 heading + aria-hidden 装饰 / 说明和 `$` 只出现一次 / ASCII 表头 / 返回后分组还在 / row.id 防御 / separator 对 SR 隐藏 / Phase 2 selection row highlight（M3a）/ Phase 2 null 不渲染（M3a） |
 | `useVisualizationSelection.test.tsx` | 13 — parseSelectionParam null / 空 / artwork / 未知 kind / 无冒号 / 空 id / serializeSelection / hook 无 sel = null / hook 解析 sel / hook setSelection 写 URL / setSelection(null) 删 URL / isSelected / 非法 sel fallback（M3a） |
 | `diasporaUtils.test.ts` | 92 — 节点关联 / 中心选择 tie-breaker / 同心环布局 / 边聚合 / tracked stat / `getGhostNodes`（M2 @deprecated）/ `buildConstellation`（M6 + firstSaleDate）/ `layoutConstellation` time-spiral（R 80/260/300 v1.6.x 第三轮放大 + **viewBox 1200×680 / center (600, 340) / ASPECT_X=1.55 椭圆化 v1.6.x 第四轮**）/ **phyllotaxis 黄金角 angle 分配（v1.6.x 第二轮）+ 碰撞推开（密集 fixture 所有 chord ≥ r_a+r_b-1，v1.6.x 第三轮加力 step 0.10 / iters 16 / pad 6 / 第四轮 chord 计算用 stretched x）** / `getNodeVisual`（含 v1.6.x 第二轮 anonymous r=3.5 + opacity=0.55）/ `generateOrganicPath`（v1.6.x 第六/七轮：6 段 Catmull-Rom C cubic + ±40% + FNV-1a hash，max/min ratio ≥3/5 > 1.5 **+ 至少 1 个 > 1.8 防 hash silent degradation**）/ **`buildGhostEditions`** / **`layoutGhostRing`（**R=320 默认 v1.6.x 第八轮 340→320 修顶部出 viewBox bug** + 椭圆化 x 拉伸 / -π/2 起点 12 点钟落 (cx, cy-r) / ellipse 不变量 ((x-cx)/(r·ASPECT_X))²+((y-cy)/r)²=1）** / `namedNodeRadius`（legacy @deprecated） |
 | `DiasporaView.test.tsx` | 51 — 初始状态 / hover 预览 / hover 离开 / click pin / edition 行跳转 / view all 跳转 / 二次 click 取消 pin / 切换 pin / pin 时 hover 不干扰 / 空数据 / aria-pressed / 键盘 Enter / 长名 SVG `<title>` / pin 卡片 stopPropagation / spy stopPropagation / **per-edition ghost circle 渲染 + 空心 stroke-only + click navigate + Enter/Space 键盘 navigate（v1.6.x 第二轮 ghost editions inbox）/ legend 含 anonymous + untracked chip（v1.6.x 第二轮）/ stat 区 untrackedHint 文案（v1.6.x 第二轮）/ 无 ghost 时不渲染 hint（v1.6.x 第二轮）/ Legend 5 个 type chip 用 `<svg><path>` organic blob 渲染（149dbd1）/ Legend 不含裸 "type" 字符串（45c8d9d anti-regression）/ Ghost ring 顶节点 cy-r ≥ 0 不出 viewBox（763f26f 守护）** / Constellation artist / location / named_private / anonymous nodes（M6）/ Phase 2 selection ring × 3（M3a）/ private_collection inner stroke ring（v1.6）/ label radial anchor phyllotaxis 角度切换（v1.6.x 第二轮）/ dated+undated location 都渲染（v1.6）/ **organic blob 节点 / anonymous dots r=3.5（v1.6.x 第二轮升级）/ anonymous `<title>` 暴露 sale_date / anonymous click → navigate + Enter/Space 键盘 navigate（v1.6.x 第三轮可点击 inbox）** |
 | `useBackToList.test.tsx` | 7 — location.key === 'default'（直接打开 / deep-link）→ navigate(fallback) / location.key !== 'default'（从 visualize / list 进 detail）→ navigate(-1) / fallback 入参生效（artworks vs editions）/ Cmd / Ctrl / Shift / 中键 click 不拦截让 `<a>` 默认行为生效 |
 | `StrataView.test.tsx` | 39 — role=button 包裹 rect / aria-label 拼装 / click navigate / Enter / Space / 其它键不触发 / tabindex=0 / id 缺失 aria-disabled / viewBox 响应式 / hover tooltip / 空数据 / Timeline (M1) / 默认不 dim / scrub dim / ownership 4 桶（M2）/ unknown-year 列（M2）/ pattern defs / pointerEvents=all（M2）/ legend 5 项（M2.5）/ Y 轴 pin 全套（v1.6.x）/ Phase 2 selection ring 渲染（M3a）/ Phase 2 null 不渲染（M3a） |
-| `MarketsView.test.tsx` | 23 — 货币列降序 / 散点 a11y / 空状态 / summary 段隔离 / Timeline 全套（M1）/ noPrice lane（M2）/ legend 2 项（M2.5）/ Phase 2 selection ring 渲染（M3a）/ Phase 2 null 不渲染（M3a） |
-| `useTimelineScrubber.test.ts` | 8 — enabled 计算 / setIdx 边界 / togglePlay / rAF 推进 / unmount cancel / 单点禁用 / play 复位 / play complete |
-| `StrataTimelineRibbon.test.tsx` | 9 — SVG `<g>` 渲染 / marker 三角 + 当前 year label / drop line 长度对齐 swimlane / Play 按钮 toggle / 透明 input 可拖 / 单年份返 null / aria 属性 / play complete URL 落地 / testid 保留 |
-| `MarketsTimelineRibbon.test.tsx` | 18 — 渲染 / 单点返 null / histogram bar 数 = 非空 bin / cutoff 之后 bin opacity 0.15 / marker 连续时间轴位置 / 不渲染 drop line（M1.5 优化）/ 键盘 slider 触发 onDateChange（a11y）/ aria-valuetext / Play / 稀疏 tick label / 颜色全 currentColor / **pointer click 25% 选最近 date（v1.6）/ pointer 0% / 50% / 100% 选对应 date / pointer drag 持续触发 / pointer 未 down 不 hijack / overlay 宽度 = axisWidth / 点击 → marker 坐标系闭环 / input pointer-events: none / overlay pointer-events: all** |
+| `MarketsView.test.tsx` | 24 — 货币列降序 / 散点 a11y / 空状态 / summary 段隔离 / Timeline 全套（M1）/ noPrice lane（M2）/ legend 2 项（M2.5）/ Phase 2 selection ring 渲染（M3a）/ Phase 2 null 不渲染（M3a） |
+| `useTimelineScrubber.test.ts` | 6 — enabled 计算 / currentIdx / 单点禁用 / 播放途中用最新的数据和回调 |
+| `StrataTimelineRibbon.test.tsx` | 7 — SVG `<g>` 渲染 / marker + 当前年份 / drop line 长度 / 单年份返 null / aria / testid 保留 |
+| `MarketsTimelineRibbon.test.tsx` | 21 — 刻度文字不重叠 / 渲染 / 单点返 null / histogram bar 数 = 非空 bin / cutoff 之后 bin opacity 0.15 / marker 连续时间轴位置 / 不渲染 drop line（M1.5 优化）/ 键盘 slider 触发 onDateChange（a11y）/ aria-valuetext / 稀疏 tick label / 颜色全 currentColor / **pointer click 25% 选最近 date（v1.6）/ pointer 0% / 50% / 100% 选对应 date / pointer drag 持续触发 / pointer 未 down 不 hijack / overlay 两端各多出 8 / 点击 → marker 坐标系闭环 / input pointer-events: none / overlay pointer-events: all** |
 | `Legend.test.tsx` | 5 — 渲染所有 item / glyph testid / separatorBefore 插入 `│` / 不传 separator 时无 `│` / 空数组 |
-| `Visualize.test.tsx` | 15 — loading / error / 4 个 view 默认渲染 / 非法 ?view 回落 / refetch 按钮 / 容器断点 lg: / `?view=strata&t=2024` smoke（M1）/ 默认无 selection chip（M3a）/ ?sel=artwork:UUID chip 显示 title（M3a）/ chip × 清 selection（M3a）/ 非法 sel fallback（M3a）/ chip 跨 view 共享（M3a） |
+| `Visualize.test.tsx` | 16 — loading / error / 刷新失败但有缓存时照常显示图 / 4 个 view 默认渲染 / 非法 ?view 回落 / refetch 按钮 / 容器断点 lg: / `?view=strata&t=2024` smoke（M1）/ 默认无 selection chip（M3a）/ ?sel=artwork:UUID chip 显示 title（M3a）/ chip × 清 selection（M3a）/ 非法 sel fallback（M3a）/ chip 跨 view 共享（M3a） |
 | `visualize-parity.test.ts` | 2 — zh ⟷ en key 完全一致 / 核心段都存在 |
 
 不写每个 View 组件的视觉细节测试——SVG 几何细节用代码 review，回归靠 utils 测试 + smoke test 兜底。DiasporaView 是例外：交互状态机复杂，组件级测试守护 pin/hover 流。
@@ -356,26 +418,30 @@ src/hooks/queries/useVisualizationData.ts          # 数据 hook
 src/hooks/queries/useVisualizationData.test.ts
 src/hooks/useVisualizationSelection.ts             # Cross-view selection hook (M3a)
 src/hooks/useVisualizationSelection.test.tsx
+src/hooks/useMapGestures.ts                        # Diaspora 的缩放 / 移动手势 + 镜头运算
+src/hooks/useMediaQuery.ts                         # useIsCompact / useIsShort
+src/hooks/useElementSize.ts                        # 量容器尺寸
+src/hooks/useHistoryState.ts                       # 跟着历史记录走的页面状态
+src/hooks/useMainScrollRestoration.ts              # <main> 的滚动位置（Layout 使用，全站）
 src/components/visualize/
-  ├── useTimelineScrubber.ts         # 时间播头共享逻辑 hook（M1.5）
-  ├── useTimelineScrubber.test.ts
-  ├── StrataTimelineRibbon.tsx       # Strata 嵌入式 ribbon（M1.5）
-  ├── StrataTimelineRibbon.test.tsx
-  ├── MarketsTimelineRibbon.tsx      # Markets 嵌入式 ribbon（M1.5）
-  ├── MarketsTimelineRibbon.test.tsx
-  ├── Legend.tsx                     # 共享图例布局（M2.5）
-  ├── Legend.test.tsx
-  ├── legendGlyphs.tsx               # 7 个 view-specific mini glyph（M2.5）
-  ├── StrataView.tsx                 # 含 selection ring (M3a)
-  ├── strataUtils.ts                 # 含 filterArtworksByYearCutoff (M1) + getArtworkOwnershipState / getUnknownYearArtworks (M2)
-  ├── strataUtils.test.ts
-  ├── MarketsView.tsx                # 含 selection ring + scale (M3a)
-  ├── marketsUtils.ts                # 含 filterSalesByDateCutoff (M1) + getSalesWithoutPrice (M2) + buildActivityHistogram (M1.5 优化)
-  ├── marketsUtils.test.ts
-  ├── TerminalView.tsx               # 含 selection row highlight (M3a)
-  ├── TerminalView.test.tsx
-  ├── DiasporaView.tsx               # Constellation time-spiral (v1.6) + organic blob 节点 (v1.6.x) + selection ring + dashed edges (M3a)
-  ├── diasporaUtils.ts               # 含 getGhostNodes (M2) + buildConstellation / layoutConstellation (time-spiral, v1.6; anonymous 进 spiral v1.6.x) / getNodeVisual (v1.6) / generateOrganicPath (v1.6.x)
-  └── diasporaUtils.test.ts
+  ├── ViewHeader.tsx                 # 视图标题 + 说明（手机上分开放）
+  ├── InfoDock.tsx                   # 底部信息条；手机上选中后贴着导航
+  ├── useTouchTap.ts                 # 手指点击 → 最近的元素
+  ├── useRevealAboveDock.ts          # 选中的元素被信息条挡住时滚一点
+  ├── svgText.ts                     # 估算文字宽度、截断
+  ├── useTimelineCutoff.ts           # 播头状态 + URL
+  ├── useTimelineScrubber.ts         # 播放推进
+  ├── TimelineScrubSurface.tsx       # 点击 / 拖动区
+  ├── TimelinePlayButton.tsx
+  ├── StrataTimelineRibbon.tsx / MarketsTimelineRibbon.tsx   # 各自的视觉
+  ├── Legend.tsx / legendGlyphs.tsx  # 图例
+  ├── StrataView.tsx / StrataBlock.tsx / strataUtils.ts      # layoutStrata 在 utils
+  ├── MarketsView.tsx / MarketsDot.tsx / marketsUtils.ts     # layoutMarkets / spreadDots 在 utils
+  ├── TerminalView.tsx / terminalUtils.ts                    # layoutTerminal 在 utils
+  ├── DiasporaView.tsx               # 数据、选中、镜头，拼起下面几块
+  ├── DiasporaMap.tsx                # 画图和点击
+  ├── DiasporaInfo.tsx / DiasporaLegend.tsx / DiasporaLists.tsx / MapZoomControl.tsx
+  ├── diasporaUtils.ts               # 归类 + time-spiral 布局 + 节点外形
+  └── diasporaNodes.ts / diasporaLabels.ts / artistSummary.ts
 src/locales/{zh,en}/visualize.json
 ```

@@ -178,7 +178,8 @@ export default function Editions() {
     );
   }
 
-  if (error) {
+  // 手上有缓存就照常显示，这次没刷新成功不挡着看
+  if (error && items.length === 0) {
     return (
       <div className="p-6">
         <h1 className="text-page-title mb-6 xl:mb-8">{t('title')}</h1>

@@ -219,7 +219,8 @@ export default function ArtworkDetail() {
     );
   }
 
-  if (artworkError || !artwork) {
+  // 作品不存在时查询返回 null，不算出错；手上有缓存、只是没刷新成功，照常显示
+  if (!artwork) {
     return (
       <div className="p-6">
         <a

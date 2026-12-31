@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { screen, fireEvent } from '@testing-library/react';
 import { renderWithClient } from '@/test/test-utils';
+import { mockViewport } from '@/test/viewport';
 import TerminalView from './TerminalView';
 import type {
   VizArtwork,
@@ -186,14 +187,55 @@ describe('TerminalView a11y & responsive', () => {
     expect(deco.length).toBeGreaterThan(0);
   });
 
-  it('紧凑模式：<pre> 在小屏使用 text-[10px]，sm 及以上回到 text-xs', () => {
+  it('手机上只有一档字号（折叠 / 展开时行高不变），桌面端 text-xs', () => {
     const { container } = renderTerminal();
-
     const pre = container.querySelector('pre');
-    expect(pre).not.toBeNull();
-    // Tailwind className 字符串包含两段
-    expect(pre?.className).toContain('text-[10px]');
-    expect(pre?.className).toContain('sm:text-xs');
+    expect(pre?.className).toContain('text-[11px]');
+    expect(pre?.className).toContain('lg:text-xs');
+    // 不能有 sm: / md: 的中间档
+    expect(pre?.className).not.toMatch(/\b(sm|md):/);
+  });
+
+  it('说明文字只出现一次，提示符只有一个 $', () => {
+    const { container } = renderTerminal();
+    expect(screen.getAllByText(/系统输出当作艺术对象|System output as art object/)).toHaveLength(1);
+    expect(container.querySelector('pre')?.textContent).toMatch(/^\$ archive list/);
+  });
+
+  it('可见列名是英文（跟数据对齐），读屏的列名仍是当前语言', () => {
+    const { container } = renderTerminal();
+    expect(container.querySelector('pre')?.textContent).toMatch(
+      /year\s+type\s+inv\s+ed\s+status\s+location\s+price/
+    );
+    expect(
+      screen.getByRole('button', { name: /编号 AAJ-2024-001/ })
+    ).toBeInTheDocument();
+  });
+
+  it('分组在离开再返回（同一条历史记录）后还在', () => {
+    const first = renderTerminal();
+    fireEvent.click(screen.getByRole('button', { name: /^(按状态|Status)$/ }));
+    first.unmount();
+    renderTerminal();
+    expect(screen.getByRole('button', { name: /^(按状态|Status)$/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getAllByRole('heading', { level: 3 }).length).toBeGreaterThan(0);
+  });
+
+  it('量的是外框，不是 <pre>：横向滚动时 <pre> 被内容撑宽，不会又当成"放得下"', () => {
+    mockViewport({ compact: true });
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element
+    ) {
+      // 100 个字符 660px；外框 200px 只放得下 30 个；<pre> 自己已经被撑到 900px
+      const width = this.tagName === 'PRE' ? 900 : this.tagName === 'SPAN' ? 660 : 200;
+      return { width, height: 20, x: 0, y: 0, left: 0, top: 0, right: width, bottom: 20 } as DOMRect;
+    });
+    const { container } = renderTerminal();
+    expect(container.querySelector('pre')!.className).toContain('w-max');
+    vi.restoreAllMocks();
   });
 
   it('row.id 为空时不渲染为 button（防御）', () => {

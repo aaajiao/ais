@@ -13,12 +13,10 @@ function renderRibbon(overrides: Partial<React.ComponentProps<typeof StrataTimel
     onYearChange: vi.fn(),
     xOffset: 100,
     axisWidth: 400,
-    playBtnX: 410,
     yTop: 10,
     ribbonH: 32,
     dropLineH: 200,
     playing: false,
-    onPlayToggle: vi.fn(),
     ...overrides,
   };
   const r = renderWithClient(
@@ -89,23 +87,6 @@ describe('StrataTimelineRibbon', () => {
     expect(slider).toHaveAttribute('max', '2');
     expect(slider).toHaveAttribute('value', '1');
     expect(slider).toHaveAttribute('aria-valuetext', '2022');
-  });
-
-  it('Play 按钮 → 触发 onPlayToggle，aria-pressed 反映 playing', () => {
-    const onPlayToggle = vi.fn();
-    renderRibbon({ onPlayToggle, playing: false });
-    const btn = screen.getByRole('button');
-    expect(btn).toHaveAttribute('aria-pressed', 'false');
-    expect(btn.getAttribute('aria-label')).toMatch(/播放|Play/);
-    fireEvent.click(btn);
-    expect(onPlayToggle).toHaveBeenCalledTimes(1);
-  });
-
-  it('playing=true → Pause icon + aria-pressed=true', () => {
-    renderRibbon({ playing: true });
-    const btn = screen.getByRole('button');
-    expect(btn).toHaveAttribute('aria-pressed', 'true');
-    expect(btn.getAttribute('aria-label')).toMatch(/暂停|Pause/);
   });
 
   it('颜色全用 currentColor / fill-foreground / stroke-foreground（dark mode 自适配）', () => {

@@ -6,8 +6,12 @@ import {
   buildPriceLabel,
   buildRows,
   computeStats,
+  formatRecord,
   groupRows,
+  layoutTerminal,
   naturalCompare,
+  rowCells,
+  TERMINAL_HEADER,
 } from './terminalUtils';
 
 // ──────────────────────────────────────────────
@@ -293,5 +297,90 @@ describe('buildPriceLabel', () => {
 
   it('整数价格无小数', () => {
     expect(buildPriceLabel(1000000, 'CNY')).toBe('CNY 1,000,000');
+  });
+});
+
+// ──────────────────────────────────────────────
+// layoutTerminal / formatRecord
+// ──────────────────────────────────────────────
+
+describe('layoutTerminal', () => {
+  const rows = buildRows(
+    [makeArtwork({ id: 'a', type: 'Digital Printing' })],
+    [
+      makeEdition({
+        id: 'e1',
+        artwork_id: 'a',
+        status: 'sold',
+        location_id: 'loc-1',
+        sale_price: 125800,
+        sale_currency: 'CNY',
+      }),
+      makeEdition({ id: 'e2', artwork_id: 'a', inventory_number: null }),
+    ],
+    // 'Tabula Rasa London (London, UK)' = 31 字符
+    [makeLocation()]
+  );
+  // 4+16+12+3+9+31+11 + 6×2
+  const ONE_LINE_WIDTH = 98;
+  const textOf = (available: number | null) => {
+    const layout = layoutTerminal(rows, available);
+    return rows.map((r) => formatRecord(rowCells(r), layout).split('\n'));
+  };
+
+  it('没量到宽度 / 放得下 → 一行，列宽取最长的值', () => {
+    for (const available of [null, ONE_LINE_WIDTH, 200]) {
+      const layout = layoutTerminal(rows, available);
+      expect(layout).toMatchObject({ width: ONE_LINE_WIDTH, overflows: false });
+      expect(layout.lines).toHaveLength(1);
+    }
+    expect(textOf(null)[0][0]).toContain('Tabula Rasa London (London, UK)');
+  });
+
+  it('差一点放不下 → 先截断位置，仍是一行', () => {
+    const layout = layoutTerminal(rows, ONE_LINE_WIDTH - 1);
+    expect(layout.lines).toHaveLength(1);
+    expect(layout.width).toBe(ONE_LINE_WIDTH - 1);
+    expect(textOf(ONE_LINE_WIDTH - 1)[0][0]).toContain('Tabula Rasa London (London, U…');
+  });
+
+  it('外屏宽度（约 50 字符）→ 两行，7 列都在，每行等宽', () => {
+    const layout = layoutTerminal(rows, 50);
+    expect(layout.lines.flat().map((c) => c.column).sort()).toEqual(
+      ['edition', 'inv', 'location', 'price', 'status', 'type', 'year'].sort()
+    );
+    expect(layout.overflows).toBe(false);
+    for (const lines of textOf(50)) {
+      expect(lines.map((l) => l.length)).toEqual([50, 50]);
+    }
+    const [first] = textOf(50);
+    expect(first[0]).toMatch(/^AAJ-2017-001 {2}1\/3 {2}sold .* CNY 125,800$/);
+    expect(first[1]).toMatch(/^2017 {2}Digital Printing {2}Tabula Rasa/);
+  });
+
+  it('缺失的字段显示 ─，不留空', () => {
+    const missing = textOf(50)[1];
+    expect(missing[0]).toMatch(/^─ .*─$/);
+    expect(missing[1]).toMatch(/─\s*$/);
+  });
+
+  it('列名和数据用同一套列宽，左边对齐', () => {
+    const layout = layoutTerminal(rows, 50);
+    const [h1, h2] = formatRecord(TERMINAL_HEADER, layout).split('\n');
+    const [[r1, r2]] = textOf(50);
+    expect(h1.indexOf('status')).toBe(r1.indexOf('sold'));
+    expect(h2.indexOf('location')).toBe(r2.indexOf('Tabula'));
+  });
+
+  it('连第一行都放不下 → 标记 overflows，交给横向滚动', () => {
+    const layout = layoutTerminal(rows, 20);
+    expect(layout.overflows).toBe(true);
+    expect(layout.width).toBeGreaterThan(20);
+    // 没有负宽度
+    expect(layout.lines.flat().every((c) => c.width > 0)).toBe(true);
+  });
+
+  it('没有记录也能排（只有列名）', () => {
+    expect(layoutTerminal([], 50).lines).toHaveLength(1);
   });
 });

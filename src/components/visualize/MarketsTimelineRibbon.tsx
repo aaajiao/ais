@@ -1,8 +1,7 @@
-import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Play, Pause } from 'lucide-react';
+import { TimelineScrubSurface } from './TimelineScrubSurface';
 import { useTimelineScrubber } from './useTimelineScrubber';
-import { buildActivityHistogram } from './marketsUtils';
+import { buildActivityHistogram, RIBBON_OVERHANG } from './marketsUtils';
+import { estimateTextWidth } from './svgText';
 
 /**
  * MarketsTimelineRibbon — Markets 视图顶部的"活动密度直方图 + 时间播头"。
@@ -18,22 +17,32 @@ import { buildActivityHistogram } from './marketsUtils';
 export interface MarketsTimelineRibbonProps {
   /** ISO date strings，升序 —— 仍是 scrubber 的离散停留点 */
   dates: string[];
+  /**
+   * 每一笔成交的日期（可重复），直方图的 bar 高按它数。
+   * 省略时用 dates，那样同一天成交多笔只算一笔。
+   */
+  saleDates?: string[];
   currentDate: string;
+  /** 拖动途中 / 键盘步进 */
   onDateChange: (d: string) => void;
+  /** 松手 */
+  onDateCommit?: (d: string) => void;
+  /** 触摸变成了滚页面，撤销 */
+  onDateCancel?: () => void;
+  /** 播放推进一步；省略时走 onDateChange */
+  onPlayStep?: (d: string) => void;
   xOffset: number;
   /** axis 区域宽度 */
   axisWidth: number;
-  /** Play 按钮 x（相对 ribbon <g>） */
-  playBtnX: number;
   yTop: number;
   ribbonH: number;
+  /** tick 文字字号 */
+  fontSize?: number;
   playing: boolean;
-  onPlayToggle: () => void;
   onPlayComplete?: () => void;
 }
 
 const MARKER_SIZE = 7;
-const PLAY_BTN_SIZE = 16;
 /**
  * 顶部 caption 行高 —— "YYYY-MM" 浮动 label 独占空间。
  *
@@ -76,32 +85,32 @@ function isoToMs(d: string): number {
 export default function MarketsTimelineRibbon(props: MarketsTimelineRibbonProps) {
   const {
     dates,
+    saleDates = dates,
     currentDate,
     onDateChange,
+    onDateCommit,
+    onDateCancel,
+    onPlayStep = onDateChange,
     xOffset,
     axisWidth,
-    playBtnX,
     yTop,
     ribbonH,
+    fontSize = 9,
     playing,
-    onPlayToggle,
     onPlayComplete,
   } = props;
-  const { t } = useTranslation('visualize');
 
-  const { currentIdx, enabled, setIdx } = useTimelineScrubber<string>({
+  const { currentIdx, enabled } = useTimelineScrubber<string>({
     values: dates,
     current: currentDate,
-    onChange: onDateChange,
+    onChange: onPlayStep,
     playing,
     onPlayComplete,
   });
 
-  const [dragging, setDragging] = useState(false);
-
   if (!enabled) return null;
 
-  const histogram = buildActivityHistogram(dates);
+  const histogram = buildActivityHistogram(saleDates);
   if (!histogram) return null;
 
   const { bins, minISO, maxISO, maxCount } = histogram;
@@ -117,39 +126,25 @@ export default function MarketsTimelineRibbon(props: MarketsTimelineRibbonProps)
   };
 
   /**
-   * pointer (clientX) → 最近的 sale date (ISO string)
+   * 轴上的位置 → 最近的 sale date。
    *
-   * 转坐标用 overlay rect 的 `getBoundingClientRect()`：localX / rect.width
-   * 直接是"屏幕坐标比例" = "SVG 内部 localX / axisWidth"（同一 viewBox 缩放比例）。
-   * 然后把比例映射回**连续时间轴**上的目标 ms，扫描 dates[] 找最接近的。
-   *
-   * 关键：用连续时间映射、不用 idx 比例 —— 跟 ▼ marker / histogram bin /
-   * tick label 的连续时间坐标系一致。这是 v1.6 修复"点击不准"bug 的核心：
-   * 之前 `<input type="range">` 走 idx 离散映射，sale dates 不等距时 thumb
-   * 位置和 marker 位置永远偏移。
+   * 用连续时间映射、不用 idx 比例 —— 跟 ▼ marker / histogram bin / tick label 是同一个
+   * 坐标系，日期不等距时也点得准（v1.6 修复"点击不准"的核心）。
+   * 手指点在最右端一个指头宽以内就是最新：最近几笔往往挤在一起，否则很难回到"现在"。
    */
-  const pointerToDate = (e: React.PointerEvent<SVGRectElement>): string => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const ratio =
-      rect.width > 0
-        ? Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
-        : 0;
-    const targetMs = minMs + ratio * timeSpan;
-    let bestIdx = 0;
+  const pickDate = (x: number, slop: number): string => {
+    if (slop > 0 && x >= axisWidth - slop) return dates[dates.length - 1];
+    const targetMs = minMs + (x / axisWidth) * timeSpan;
+    let best = dates[0];
     let bestDelta = Infinity;
-    for (let i = 0; i < dates.length; i++) {
-      const d = Math.abs(isoToMs(dates[i]) - targetMs);
-      if (d < bestDelta) {
-        bestDelta = d;
-        bestIdx = i;
+    for (const d of dates) {
+      const delta = Math.abs(isoToMs(d) - targetMs);
+      if (delta < bestDelta) {
+        bestDelta = delta;
+        best = d;
       }
     }
-    return dates[bestIdx];
-  };
-
-  const handlePointer = (e: React.PointerEvent<SVGRectElement>) => {
-    const next = pointerToDate(e);
-    if (next !== currentDate) onDateChange(next);
+    return best;
   };
 
   // baseline 位置：先让出 TOP_LABEL_H 顶部行给 caption，再画 histogram，
@@ -173,10 +168,18 @@ export default function MarketsTimelineRibbon(props: MarketsTimelineRibbonProps)
 
   /** 稀疏 tick label：每隔 step 标一个 + 首尾 + current bin */
   const labelStep = Math.max(1, Math.floor(bins.length / (TARGET_TICK_LABELS - 1)));
-  const labelIdxSet = new Set<number>();
-  labelIdxSet.add(0);
-  labelIdxSet.add(bins.length - 1);
-  for (let i = labelStep; i < bins.length - 1; i += labelStep) labelIdxSet.add(i);
+  const candidates = [0, bins.length - 1];
+  for (let i = labelStep; i < bins.length - 1; i += labelStep) candidates.push(i);
+  // 首尾优先，中间的放得下才写；靠边的往里收，不出画布
+  const tickLabels = new Map<number, number>();
+  const taken: { from: number; to: number }[] = [];
+  for (const i of candidates) {
+    const half = estimateTextWidth(bins[i].label, fontSize) / 2;
+    const x = Math.max(half, Math.min(axisWidth - half, i * binW + binW / 2));
+    if (taken.some((t) => x - half < t.to + 3 && x + half > t.from - 3)) continue;
+    taken.push({ from: x - half, to: x + half });
+    tickLabels.set(i, x);
+  }
 
   return (
     <g
@@ -238,12 +241,12 @@ export default function MarketsTimelineRibbon(props: MarketsTimelineRibbonProps)
               opacity={0.3}
               className="text-foreground"
             />
-            {labelIdxSet.has(i) && (
+            {tickLabels.has(i) && (
               <text
-                x={x}
+                x={tickLabels.get(i)}
                 y={labelY}
                 textAnchor="middle"
-                fontSize="9"
+                fontSize={fontSize}
                 fontFamily="ui-monospace, monospace"
                 className="fill-muted-foreground"
                 opacity={0.7}
@@ -278,110 +281,20 @@ export default function MarketsTimelineRibbon(props: MarketsTimelineRibbonProps)
         {formatYearMonth(currentDate)}
       </text>
 
-      {/* ─── 隐形 range input：仅服务键盘 a11y（Tab focus + ← →） ────────
-          pointer-events: none —— 不响应鼠标/触屏，避免跟下方 overlay rect
-          的 idx 离散映射冲突（v1.6 修复点击偏移 bug 的核心）。
-          仍保留在 DOM 是为了让 Tab 键聚焦 + 左右键步进 + screen reader
-          读出 aria-valuetext。 */}
-      <foreignObject
-        x={0}
-        y={0}
+      {/* 两端各多出半个标记的宽度，不伸到播放按钮上 */}
+      <TimelineScrubSurface
+        testId="markets-ribbon-click-overlay"
+        values={dates}
+        currentIdx={currentIdx}
         width={axisWidth}
         height={ribbonH}
-        pointerEvents="none"
-      >
-        <input
-          type="range"
-          min={0}
-          max={dates.length - 1}
-          step={1}
-          value={currentIdx}
-          onChange={(e) => setIdx(Number(e.target.value))}
-          aria-label={t('timeline.ariaSlider')}
-          aria-valuemin={0}
-          aria-valuemax={dates.length - 1}
-          aria-valuenow={currentIdx}
-          aria-valuetext={formatYearMonth(currentDate)}
-          style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            margin: 0,
-            padding: 0,
-            opacity: 0,
-            pointerEvents: 'none',
-            display: 'block',
-          }}
-        />
-      </foreignObject>
-
-      {/* ─── pointer 点击/拖拽 overlay —— 连续时间映射 → 最近 sale date
-          只覆盖 axisWidth 范围，绝不延伸到 playBtnX 之后（不抢 Play 按钮的点击）。
-          setPointerCapture 让 drag 超出 rect 仍能持续触发 move，连贯体验。 */}
-      <rect
-        data-testid="markets-ribbon-click-overlay"
-        x={0}
-        y={0}
-        width={axisWidth}
-        height={ribbonH}
-        fill="transparent"
-        pointerEvents="all"
-        style={{ cursor: 'pointer' }}
-        onPointerDown={(e) => {
-          // setPointerCapture 在 jsdom 没实现 —— try/catch 防御
-          try {
-            e.currentTarget.setPointerCapture(e.pointerId);
-          } catch {
-            /* noop */
-          }
-          setDragging(true);
-          handlePointer(e);
-        }}
-        onPointerMove={(e) => {
-          if (dragging) handlePointer(e);
-        }}
-        onPointerUp={(e) => {
-          setDragging(false);
-          try {
-            if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
-              e.currentTarget.releasePointerCapture(e.pointerId);
-            }
-          } catch {
-            /* noop */
-          }
-        }}
-        onPointerCancel={() => setDragging(false)}
+        overhang={RIBBON_OVERHANG}
+        pick={pickDate}
+        onChange={onDateChange}
+        onCommit={onDateCommit}
+        onCancel={onDateCancel}
+        valueText={formatYearMonth(currentDate)}
       />
-
-      {/* ─── Play 按钮 ─────────────────────────────────────────────────── */}
-      <foreignObject
-        x={playBtnX}
-        y={(ribbonH - PLAY_BTN_SIZE) / 2}
-        width={PLAY_BTN_SIZE}
-        height={PLAY_BTN_SIZE}
-      >
-        <button
-          type="button"
-          onClick={onPlayToggle}
-          aria-label={playing ? t('timeline.pause') : t('timeline.play')}
-          aria-pressed={playing}
-          style={{
-            width: PLAY_BTN_SIZE,
-            height: PLAY_BTN_SIZE,
-            padding: 0,
-            border: 'none',
-            background: 'transparent',
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-          className="text-muted-foreground hover:text-foreground transition-colors"
-        >
-          {playing ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-        </button>
-      </foreignObject>
     </g>
   );
 }

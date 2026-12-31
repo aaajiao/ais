@@ -443,6 +443,16 @@ describe('MarketsView', () => {
 
   // ─── Phase 2: M3a selection ring ─────────────────────────────────────────
 
+  it('没有成交日期的版本：播头在最新时不变淡，拖回去才变淡', () => {
+    renderMarkets({
+      editions: [...editions, { ...makeSale('e4', 'AAJ-X', 'USD', 1000, '2024-01-01'), sale_date: null }],
+    });
+    const dot = () => screen.getByRole('button', { name: /AAJ-X/ }).querySelector('circle')!;
+    expect(dot().getAttribute('opacity')).toBe('0.65');
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '0' } });
+    expect(dot().getAttribute('opacity')).toBe('0.15');
+  });
+
   it('selectedArtworkId 设置时该作品的所有散点渲染 selection ring', () => {
     const { container } = renderMarkets({ selectedArtworkId: 'aw-1' });
     // fixture 里 3 个 sold edition 都属于 aw-1

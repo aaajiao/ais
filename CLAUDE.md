@@ -52,6 +52,7 @@ src/
 │   ├── export/        # 导出（ExportDialog, CatalogDialog, EditionSelector）
 │   ├── locations/     # 位置（LocationItem）
 │   ├── pwa/           # PWA（ReloadPrompt）
+│   ├── visualize/     # 可视化 4 视图（见 docs/visualize.md 的文件清单）
 │   └── ui/            # 基础 UI 组件
 ├── hooks/             # 自定义 hooks
 │   ├── queries/       # React Query hooks
@@ -63,6 +64,8 @@ src/
 │   ├── useLinks.ts    # 画廊链接
 │   ├── useLocations.ts     # 位置管理
 │   ├── useNetworkStatus.ts # 网络状态
+│   ├── useMediaQuery.ts    # useIsCompact（< 1024px）/ useIsShort（矮横屏）
+│   ├── useMainScrollRestoration.ts  # <main> 的滚动位置
 │   └── useTheme.ts    # 主题
 ├── lib/               # 工具、类型、Supabase、exporters/
 ├── locales/           # i18n 翻译
@@ -172,6 +175,8 @@ in_production → in_studio → at_gallery / at_museum / in_transit
 
 - **可视化 hook 必须 `staleTime: 0` + `refetchOnMount: 'always'` + mutation 同步失效（v1.5 起）**：`useVisualizationData()` 服务 4 个 view 共享一次数据拉取，契约是"页面打开期间始终反映 DB 当前状态"。新增 mutation 路径必须把 `queryKeys.visualize.snapshot` 加进对应 `invalidateOn*` 函数，否则 viz 不跟数据。不要复制 `useDashboard.ts` 模式（5min cache + refetchOnWindowFocus 面向频繁停留首页）。守护 `src/pages/__tests__/Visualize.test.tsx` + `src/lib/cacheInvalidation.test.ts`。详见 [docs/visualize.md](docs/visualize.md)。
 - **Markets 列数据驱动，每列独立 price scale**：MarketsView 只渲染数据里实际出现的货币（按交易数降序），新增 `CurrencyType` enum 不需要改 Markets。**每列独立 scale**（不是全局统一）——否则 CNY ¥50K 折算汇率显示比 USD $7K 圆大一倍造成"中国市场贵"的视觉误导。重构时不要"统一为全局 scale"。详见 [docs/visualize.md `Markets`](docs/visualize.md#markets)。
+- **图表在手机和电脑上分开排版、分开操作（2026-12 起）**：< 1024px（含 iPhone Duo 所有姿态）SVG 画布 = 容器宽度、1 单位 = 1px，手指点一下是选中、点信息条才打开（≥ 1024px 手指也是直接打开）；不要退回 `viewBox` 等比缩小（字只剩 4px）。Diaspora 的普通滚轮和全图时的单指永远归页面滚动。时间轴拖动途中不写 URL（WebKit 会抛 `SecurityError`）。守护 `src/components/visualize/touchSelect.test.tsx` + `src/hooks/useMapGestures.test.tsx`。详见 [docs/visualize.md `手机与电脑分开处理`](docs/visualize.md#手机与电脑分开处理)。
+- **`<main>` 才是滚动容器**：返回时的位置由 `src/hooks/useMainScrollRestoration.ts` 恢复（全站，作品 / 版本的虚拟列表除外，它们有自己的滚动容器）。页面里不要自己 `scrollTo(0)`，会和它打架；要跟着历史记录走的临时状态用 `useHistoryState`。
 - **i18n key 跨 view 借用是 ticking bomb**：visualize 4 个 view 共享 `visualize.json`，每个 view 只能用自己段下的 key（`strata.*` / `markets.*` / `terminal.*` / `diaspora.*`）。跨段借用会让某 view 文案改动静默破坏另一 view（v1.5 实证：Strata redesign 改 `strata.tooltip.click` 值，Diaspora 默认提示瞬间变错）。zh / en 同步（`visualize-parity.test.ts` 守护）。原则适用于所有多 view 共享 i18n 命名空间的场景（含 `backup.json` —— `backup-parity.test.ts` 守护）。
 
 ### Backup (migration 009 起)

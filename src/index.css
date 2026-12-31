@@ -2,6 +2,10 @@
 @import "tw-animate-css";
 /* ---break---*/
 @custom-variant dark (&:is(.dark *));
+/* 矮横屏：iPhone Duo 展开横放（867×594）、普通 iPhone 横放。
+   必须限定 landscape —— Duo 外屏竖放只有 678px 高，光看高度会误伤。
+   条件与 src/hooks/useMediaQuery.ts 的 useIsShort 保持一致。 */
+@custom-variant short (@media (max-width: 1023.98px) and (max-height: 700px) and (orientation: landscape));
 
 :root {
   /* 字体系统 */
@@ -330,16 +334,20 @@ h1, h2, h3, .font-display {
   --spacing-13: 3.25rem;  /* 52px - 大号按钮 */
 
   /* ===== 底部导航布局变量 ===== */
-  /* 底部导航栏内容高度（不含 safe-area）：pt-2(8px) + icon(20px) + mt-1(4px) + text(12px) + pb(8px) = 52px */
-  --spacing-nav-height: 3.25rem;
+  /* 底部导航栏内容高度（不含底部留白），与 Layout.tsx 的 <nav> 实测一致：
+     border 1 + pt-2 8 + py-2 16 + icon 20 + mt-1 4 + text 16 = 65px。
+     矮横屏下图标和文字并排，见下方的 @media 覆盖。 */
+  --spacing-nav-height: 4.0625rem;
+  /* 底部导航栏的底部留白：有 home indicator 时让开它，没有时留 8px */
+  --spacing-nav-inset: max(0.5rem, env(safe-area-inset-bottom, 0px));
   /* 底部导航栏总高度（含 safe-area），用于页面操作栏定位 */
-  --spacing-nav-bottom: calc(var(--spacing-nav-height) + env(safe-area-inset-bottom, 0px));
+  --spacing-nav-bottom: calc(var(--spacing-nav-height) + var(--spacing-nav-inset));
   /* 页面底部内边距（导航栏 + 操作栏 + 安全边距） */
   --spacing-page-bottom: calc(var(--spacing-nav-bottom) + 5rem);
-  /* 移动端头部高度（顶部工具栏）：py-3 + 内容 ≈ 57px */
-  --spacing-header-mobile: 3.5625rem;
-  /* 移动端全屏列表需要减去的高度：头部 + 底部导航 + 页面内边距 (p-6 × 2) */
-  --spacing-chrome-mobile: calc(var(--spacing-header-mobile) + var(--spacing-nav-bottom) + 3rem);
+  /* 移动端头部高度（顶部工具栏），<header> 直接用它做高度 */
+  --spacing-header-mobile: 4.0625rem;
+  /* 移动端全屏列表需要减去的高度：头部 + 底部导航 + 一点余量（断网横幅出现时用得上） */
+  --spacing-chrome-mobile: calc(var(--spacing-header-mobile) + var(--spacing-nav-bottom) + 1.5rem);
   /* 桌面端全屏列表需要减去的高度：头部导航 ≈ 73px */
   --spacing-chrome-desktop: 4.5625rem;
 
@@ -410,6 +418,17 @@ h1, h2, h3, .font-display {
   --spacing-safe-inset: max(0.5rem, var(--safe-area-bottom));
   /* 模态框遮罩底部内边距：1rem + safe area */
   --spacing-modal-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* ===== 矮横屏：头部和底部导航各压一档 ===== */
+/* 与 @custom-variant short 同条件。这里只改高度变量，布局类在 Layout.tsx 里用 short: 写 */
+@media (max-width: 1023.98px) and (max-height: 700px) and (orientation: landscape) {
+  :root {
+    /* 导航：border 1 + min-h-11 44 = 45px */
+    --spacing-nav-height: 2.8125rem;
+    --spacing-nav-inset: env(safe-area-inset-bottom, 0px);
+    --spacing-header-mobile: 2.8125rem;
+  }
 }
 
 /* ===== 桌面端排版增强 ===== */

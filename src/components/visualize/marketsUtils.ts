@@ -1,4 +1,5 @@
 import type { VizEdition } from '@/hooks/queries/useVisualizationData';
+import { playButtonRoom } from './timelineLayout';
 
 export interface CurrencyGroup {
   currency: string;
@@ -50,14 +51,149 @@ const MAX_R = 18;
 export function priceToRadius(
   price: number,
   minPrice: number,
-  maxPrice: number
+  maxPrice: number,
+  maxR = MAX_R
 ): number {
-  if (minPrice === maxPrice) return (MIN_R + MAX_R) / 2;
+  const middle = (MIN_R + maxR) / 2;
+  if (minPrice === maxPrice) return middle;
   const logMin = Math.log1p(minPrice);
   const logMax = Math.log1p(maxPrice);
-  if (logMin === logMax) return (MIN_R + MAX_R) / 2;
+  if (logMin === logMax) return middle;
   const t = (Math.log1p(price) - logMin) / (logMax - logMin);
-  return MIN_R + t * (MAX_R - MIN_R);
+  return MIN_R + t * (maxR - MIN_R);
+}
+
+// ─── spreadDots ─────────────────────────────────────────────────────────────
+// 纵向是成交日，不能动；横向没有含义，用来把同一时期的圆错开。
+// 大圆先放，每个圆从自己的固定起点（按 id 算，刷新不跳）往右找第一个不碰别人的位置，
+// 找不到就放在空隙最大的地方。返回顺序 = 放置顺序（大 → 小），小圆后画，不会被盖住。
+
+const SPREAD_STEPS = 24;
+
+export function spreadDots<T extends { id: string; y: number; r: number }>(
+  dots: readonly T[],
+  left: number,
+  right: number
+): (T & { x: number })[] {
+  const placed: (T & { x: number })[] = [];
+  const order = [...dots].sort((a, b) => b.r - a.r || (a.id < b.id ? -1 : 1));
+  for (const dot of order) {
+    const range = Math.max(0, right - left - dot.r * 2);
+    const start = stableUnit(dot.id);
+    let best = left + dot.r;
+    let bestGap = -Infinity;
+    for (let i = 0; i < SPREAD_STEPS; i++) {
+      const x = left + dot.r + ((start + i / SPREAD_STEPS) % 1) * range;
+      const gap = Math.min(
+        Infinity,
+        ...placed.map((p) => Math.hypot(p.x - x, p.y - dot.y) - p.r - dot.r)
+      );
+      if (gap > bestGap) {
+        best = x;
+        bestGap = gap;
+      }
+      if (gap >= 1) break;
+    }
+    placed.push({ ...dot, x: best });
+  }
+  return placed;
+}
+
+/** id → 稳定的 0..1。FNV-1a + 末尾打散：相近的 id 也要分得开 */
+function stableUnit(id: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < id.length; i++) {
+    h = Math.imul(h ^ id.charCodeAt(i), 0x01000193);
+  }
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  return ((h ^ (h >>> 13)) >>> 0) / 2 ** 32;
+}
+
+// ─── layoutMarkets ──────────────────────────────────────────────────────────
+
+/** 时间轴触控区两端多出来的宽度：▼ 停在尽头时，外侧那一半也要按得住 */
+export const RIBBON_OVERHANG = 8;
+
+export interface MarketsLayout {
+  canvasW: number;
+  padX: number;
+  colW: number;
+  /** 列内左右留白，圆不贴列边 */
+  colPadX: number;
+  maxR: number;
+  fontSize: number;
+  ribbonTop: number;
+  ribbonH: number;
+  axisW: number;
+  /** 货币代码那一行的顶 */
+  headerTop: number;
+  panelTop: number;
+  panelH: number;
+  /** 数字行 + 列分隔线的底 */
+  panelEnd: number;
+  noPriceTop: number;
+  noPriceLabelY: number;
+  noPriceDotY: number;
+  noPriceDotR: number;
+  /** 缺价圆点从哪里开始排（左边留给文字） */
+  noPriceLeft: number;
+  canvasH: number;
+}
+
+/**
+ * 画布尺寸。
+ *
+ * - 手机：画布宽 = 屏幕上量到的宽，1 单位 = 1px，字号和触控区都是真实大小；
+ *   件数 / 中位 / 总额不画在图里（另有 HTML 表）。列再多也不横向滚动。
+ * - 电脑：固定 800 单位，整体缩放到容器宽；每列不窄于 120。
+ */
+export function layoutMarkets(opts: {
+  width: number;
+  isCompact: boolean;
+  /** 矮横屏：主面板压低，让时间轴和图同屏 */
+  isShort: boolean;
+  currencyCount: number;
+  hasRibbon: boolean;
+  hasNoPrice: boolean;
+}): MarketsLayout {
+  const { width, isCompact, isShort, currencyCount, hasRibbon, hasNoPrice } = opts;
+  const padX = isCompact ? 8 : 16;
+  const canvasW = isCompact ? width : Math.max(800, padX * 2 + 120 * currencyCount);
+  const colW = currencyCount > 0 ? (canvasW - padX * 2) / currencyCount : 0;
+  // 电脑上播放按钮叠在时间轴右边，按钮是固定像素，画布会缩放。再让出标记的一半，
+  // 停在"最新"时不会压在按钮下面
+  const axisRight = isCompact
+    ? padX
+    : Math.max(32, playButtonRoom(canvasW, width) + RIBBON_OVERHANG);
+  const ribbonTop = isCompact ? 2 : 8;
+  const ribbonH = 44;
+  const headerTop = ribbonTop + (hasRibbon ? ribbonH + 8 : 0);
+  const panelTop = headerTop + (isCompact ? 24 : 32);
+  const panelH = currencyCount === 0 ? 0 : !isCompact ? 360 : isShort ? 220 : 320;
+  const panelEnd = panelTop + panelH + (isCompact ? 8 : 56);
+  const noPriceTop = panelEnd + (isCompact ? 0 : 8);
+  const noPriceH = isCompact ? 48 : 28;
+  return {
+    canvasW,
+    padX,
+    colW,
+    colPadX: isCompact ? 4 : 24,
+    maxR: isCompact ? Math.min(14, Math.max(MIN_R, colW / 2 - 4)) : MAX_R,
+    fontSize: isCompact ? 11 : 9,
+    ribbonTop,
+    ribbonH,
+    axisW: canvasW - padX - axisRight,
+    headerTop,
+    panelTop,
+    panelH,
+    panelEnd,
+    noPriceTop,
+    noPriceLabelY: noPriceTop + (isCompact ? 14 : 12),
+    noPriceDotY: noPriceTop + (isCompact ? 32 : 14),
+    noPriceDotR: isCompact ? 5 : 4,
+    noPriceLeft: padX + (isCompact ? 0 : 160),
+    canvasH: hasNoPrice ? noPriceTop + noPriceH : panelEnd,
+  };
 }
 
 // ─── filterSalesByDateCutoff ────────────────────────────────────────────────

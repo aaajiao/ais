@@ -8,7 +8,7 @@
   // 更新 theme-color meta 标签以匹配当前主题
   function updateThemeColor() {
     const isDarkMode = document.documentElement.classList.contains('dark');
-    const themeColor = isDarkMode ? '#0c0a09' : '#fafaf9'; // stone-950 / stone-50
+    const themeColor = isDarkMode ? '#0c0d0f' : '#caced6'; // 与 index.css 的 --background 同色
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
       meta.setAttribute('content', themeColor);
