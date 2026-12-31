@@ -62,10 +62,10 @@ export function useMainScrollRestoration(ref: RefObject<HTMLElement | null>) {
 
     if (navigationType !== 'POP') {
       // 手机上顶栏在 <main> 里；电脑上它是 display: none，高度为 0
-      const appBar = belowAppBar
-        ? (el.querySelector<HTMLElement>('[data-app-bar]')?.offsetHeight ?? 0)
-        : 0;
-      el.scrollTop = Math.min(el.scrollTop, appBar);
+      const appBar = belowAppBar ? el.querySelector<HTMLElement>('[data-app-bar]') : null;
+      // iPhone Duo 展开全屏时选项卡不贴顶，停在时间块下沿：少滚这一截，否则内容开头被它盖住
+      const stickyTop = appBar ? parseFloat(getComputedStyle(appBar).scrollMarginBottom) || 0 : 0;
+      el.scrollTop = Math.min(el.scrollTop, (appBar?.offsetHeight ?? 0) - stickyTop);
       saved.set(key, el.scrollTop);
       return;
     }

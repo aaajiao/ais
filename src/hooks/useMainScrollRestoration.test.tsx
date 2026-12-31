@@ -86,6 +86,11 @@ describe('useMainScrollRestoration', () => {
     expect(main().scrollTop).toBe(20);
     act(() => navigate(-2));
     expect(main().scrollTop).toBe(900);
+    // Duo 展开全屏：选项卡停在离顶 37px 的地方，少滚这一截
+    bar.style.setProperty('scroll-margin-bottom', '37px');
+    switchTab('/list?view=b');
+    expect(main().scrollTop).toBe(28);
+    bar.style.removeProperty('scroll-margin-bottom');
     // 电脑上顶栏不显示，照旧回顶部
     Object.defineProperty(bar, 'offsetHeight', { configurable: true, value: 0 });
     switchTab('/list?view=b');

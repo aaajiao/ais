@@ -241,7 +241,7 @@ export default function Layout() {
           <div>
             {/* 移动端顶部工具栏 (iPhone + iPad 竖屏)。放在滚动区里，往下滑就跟内容一起走 */}
             {!isChatPage && (
-              <header data-app-bar className="lg:hidden relative z-30 bg-background flex items-center justify-between clock-row h-[var(--spacing-header-mobile)] shrink-0 border-b border-border">
+              <header data-app-bar className="lg:hidden relative z-30 bg-background flex items-center justify-between clock-row h-[var(--spacing-header-mobile)] scroll-mb-[var(--spacing-sticky-top)] shrink-0 border-b border-border">
                 <h1 className="text-lg font-bold tracking-tight">{t('appTitle', { artistName })}</h1>
                 <div className="flex items-center gap-2">
                   <LanguageSwitcher />
