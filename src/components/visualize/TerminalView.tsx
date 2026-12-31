@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useElementSize } from '@/hooks/useElementSize';
@@ -12,13 +12,16 @@ import type {
 import { cn } from '@/lib/utils';
 import {
   buildRows,
+  columnsOf,
   computeStats,
-  formatRecord,
+  fitColumns,
+  fitRecord,
   groupRows,
   layoutTerminal,
   rowCells,
   TERMINAL_HEADER,
   type GroupBy,
+  type TerminalColumn,
   type TerminalRow,
 } from './terminalUtils';
 import { ViewDescription, ViewHeader } from './ViewHeader';
@@ -85,7 +88,7 @@ export default function TerminalView({
   const separator = (
     <span
       aria-hidden="true"
-      className="block overflow-hidden tracking-normal text-muted-foreground"
+      className="block overflow-hidden tracking-normal text-muted-foreground select-none"
       style={{ width: tableWidth }}
     >
       {dashes}
@@ -102,13 +105,46 @@ export default function TerminalView({
   }, [fetchedAt]);
   const todayStr = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
+  // 一条记录。含汉字的格子装进固定宽度的盒子：汉字不是西文的整数倍宽，补空格会差几个像素，
+  // 后面的列就歪了
+  const renderRecord = (cells: Record<TerminalColumn, string>) =>
+    fitRecord(cells, layout).map((line, li) => (
+      <Fragment key={li}>
+        {li > 0 && '\n'}
+        {line.map(({ text, width, wide }, ci) => (
+          <Fragment key={ci}>
+            {ci > 0 && ' '.repeat(layout.gap)}
+            {wide ? (
+              <span
+                className={cn(
+                  'inline-block overflow-hidden align-top',
+                  layout.lines[li][ci].alignEnd && 'text-right'
+                )}
+                style={{ width: `calc(${width} * (1ch + ${tracking}px))` }}
+              >
+                {text}
+              </span>
+            ) : (
+              text
+            )}
+          </Fragment>
+        ))}
+      </Fragment>
+    ));
+
   // 组标题（ASCII box-drawing）。装饰字符 aria-hidden，否则会被读成
   // "line drawings light arc down and right"
   const renderGroupHeader = (key: string, count: number) => {
     // status 分组的 key 是 DB enum，走 status 翻译；year / location 是用户数据原样显示
     const groupLabel = t(`terminal.groupBy.${groupBy}`);
     const displayKey = groupBy === 'status' ? tStatus(key) : key;
-    // 横线填满标题和右上角之间的空隙。汉字不等于两个等宽字符，数字符是对不齐的
+    const suffix = ` (${count}) `;
+    const label = fitColumns(
+      `${groupLabel}: ${displayKey}`,
+      layout.width - 4 - columnsOf(suffix)
+    );
+    // 横线填满标题和右上角之间的空隙。汉字不等于两个等宽字符，数字符是对不齐的。
+    // 装饰字符不能选中，复制出来就是一行「状态: 已售 (12)」
     return (
       <span
         role="heading"
@@ -117,15 +153,12 @@ export default function TerminalView({
         className="flex text-muted-foreground"
         style={{ width: tableWidth }}
       >
-        <span aria-hidden="true" className="shrink-0 tracking-normal">{'╭─'}</span>
-        <span aria-hidden="true" className="min-w-0 truncate whitespace-pre">
-          {` ${groupLabel}: ${displayKey}`}
-        </span>
-        <span aria-hidden="true" className="shrink-0">{` (${count}) `}</span>
-        <span aria-hidden="true" className="w-0 grow overflow-hidden tracking-normal">
+        <span aria-hidden="true" className="shrink-0 tracking-normal select-none">{'╭─'}</span>
+        <span aria-hidden="true" className="shrink-0">{` ${label}${suffix}`}</span>
+        <span aria-hidden="true" className="w-0 grow overflow-hidden tracking-normal select-none">
           {dashes}
         </span>
-        <span aria-hidden="true" className="shrink-0 tracking-normal">╮</span>
+        <span aria-hidden="true" className="shrink-0 tracking-normal select-none">╮</span>
       </span>
     );
   };
@@ -179,7 +212,7 @@ export default function TerminalView({
             : 'text-muted-foreground'
         )}
       >
-        {formatRecord(rowCells(row), layout)}
+        {renderRecord(rowCells(row))}
       </span>
     );
   };
@@ -188,7 +221,13 @@ export default function TerminalView({
     <div
       role="group"
       aria-label={t('terminal.groupBy.label')}
-      className={cn('flex lg:flex-wrap items-center lg:gap-2 text-xs', isShort && 'shrink-0')}
+      className={cn(
+        'flex lg:flex-wrap items-center lg:gap-2 text-xs',
+        // 切视图后这一行停在选项卡下面，正好和 iPhone Duo 角上的时间块同高
+        isShort
+          ? 'shrink-0'
+          : 'max-lg:pl-[max(0px,calc(var(--clock-left)-1rem))] max-lg:pr-[max(0px,calc(var(--clock-right)-1rem))]'
+      )}
     >
       <span className="hidden lg:inline text-muted-foreground uppercase tracking-wider">
         {t('terminal.groupBy.label')}
@@ -257,7 +296,7 @@ export default function TerminalView({
             )}
           >
             <span className="text-foreground font-bold uppercase">
-              {formatRecord(TERMINAL_HEADER, layout)}
+              {renderRecord(TERMINAL_HEADER)}
             </span>
             {separator}
           </span>

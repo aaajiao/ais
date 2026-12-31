@@ -5,6 +5,7 @@
 //
 // 只给 Duo：普通 iPhone 用透明状态栏没有好处（顶上本来就要让开，底部还会短一截）。
 // iOS 只在「添加到主屏幕」那一刻读状态栏样式和 manifest，所以装过的图标要删掉重新添加才生效。
+// 添加时 Safari 里开着的必须已经是新版页面（见 docs/style-guide.md）。
 (function () {
   // iOS 的 screen 不随旋转和展开变，一直是外屏竖放的尺寸
   var short = Math.min(screen.width, screen.height);
@@ -17,12 +18,16 @@
     el.content = content;
     document.head.appendChild(el);
   }
+  // 样式只认这个类（src/index.css），别的设备上没有它，布局跟以前一样
+  document.documentElement.classList.add('duo-fullscreen');
+
   meta('mobile-web-app-capable', 'yes');
   meta('apple-mobile-web-app-capable', 'yes');
   meta('apple-mobile-web-app-status-bar-style', 'black-translucent');
 
+  // viewport 每次打开都会读。只在主屏幕 app 里加：Safari 标签页的侧边是浏览器自己的按钮
   var viewport = document.querySelector('meta[name="viewport"]');
-  if (viewport) {
+  if (viewport && navigator.standalone === true) {
     viewport.content +=
       ', viewport-fit-top=cover, viewport-fit-right=cover, viewport-fit-bottom=cover, viewport-fit-left=cover';
   }

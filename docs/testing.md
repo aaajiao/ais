@@ -288,7 +288,7 @@ describe('invalidateOnEditionEdit', () => {
 
 - **要加载真实字体**。Space Mono 和 IBM Plex Sans 来自 Google Fonts，测试浏览器连不上外网时会用系统字体顶替，字宽不同，溢出、对不齐都看不出来（2026-12 终端页的横线短一截就是这样漏掉的）。
 - happy-dom 不排版，宽度、换行、遮挡只能在真浏览器里看。
-- 至少看这几个尺寸：466×678 右 inset 84（iPhone Duo 外屏）、669×951 上 inset 82（展开竖放）、951×669 右 inset 84（展开横放，inset 是推测的）、393×852（普通手机）、1440×900。inset 用 CDP 的 `Emulation.setSafeAreaInsetsOverride` 模拟。中英文都要看，英文通常更长。
+- 至少看这几个尺寸：466×678 右 inset 84（iPhone Duo 外屏）、669×951 上 inset 82（展开竖放）、951×669 右 inset 84（展开横放，inset 是推测的）、393×852（普通手机）、1440×900。inset 用 CDP 的 `Emulation.setSafeAreaInsetsOverride` 模拟；Duo 全屏还要把 `screen` 设成 466×678、UA 设成 iPhone，否则 `duo-fullscreen.js` 不生效。中文的位置名、作品名也要看。中英文都要看，英文通常更长。
 
 ## MSW (Mock Service Worker)
 

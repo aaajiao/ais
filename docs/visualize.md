@@ -37,11 +37,11 @@
 - `Layout.tsx` 给 `/visualize` 路由配 `max-w-7xl + mx-auto`（4 个 view 都需要宽幅），**不带 padding**
 - `Visualize.tsx` 自己加 `px-4 lg:px-8 py-3 lg:py-6` —— 因为 Layout 不带 padding，所以这里不冗余
 - **断点约定**：`lg:` (1024px) 而非 `md:` (768px)。与 [style-guide 响应式断点](style-guide.md#响应式断点) 一致 —— 项目里 `lg:` 是移动端/桌面端分界的核心断点，`md:` 在导航/布局相关的场景禁用。Visualize 守护测试 `Visualize.test.tsx` 断言容器 className 含 `lg:` 不含 `md:`。
-- 重构时**不要**把 padding 移进 Layout（其他页面 padding 各异，Dashboard 用 `p-4 sm:p-6 lg:p-8`，Artworks 用 `p-6`，统一到 Layout 会破其他页面）
+- 重构时**不要**把 padding 移进 Layout（其他页面 padding 各异，Dashboard 用 `p-4 lg:p-8`，Artworks 用 `p-4 lg:p-6`，统一到 Layout 会破其他页面）
 
 ### 手机与电脑分开处理
 
-分界是 `lg:`（1024px）。iPhone Duo 的每种姿态（外屏竖 382×678、展开竖 669×869、展开横 867×594）都属于"手机"。纯样式差异写 Tailwind；要换画布几何、DOM 顺序或操作方式时用 `src/hooks/useMediaQuery.ts` 的 `useIsCompact()` / `useIsShort()`。
+分界是 `lg:`（1024px）。iPhone Duo 的每种姿态（默认设置：外屏竖 382×678、展开竖 669×869、展开横 867×594；[全屏](style-guide.md#iphone-duo-全屏)：466×678、669×951，展开横放约 951×669，没有真机量过）都属于"手机"。纯样式差异写 Tailwind；要换画布几何、DOM 顺序或操作方式时用 `src/hooks/useMediaQuery.ts` 的 `useIsCompact()` / `useIsShort()`。
 
 **排版**
 
@@ -269,15 +269,17 @@ URL state：`?sel=artwork:UUID`（key=`sel`，value `${kind}:${id}`）。解析�
   - 还放不下（Duo 外屏和内屏竖放、普通手机竖放）改成两行，**两行共用一组列**，上下对得齐：
     ```
     INV           STATUS            ED                    PRICE
-    YEAR          TYPE              LOCATION
+    LOCATION                        YEAR                   TYPE
     ```
-    状态和类型差不多长（`in_production` / `Digital Printing`），所以叠在一起；版数很短，放在位置上面。换成编号 / 版数 / 状态的话，外屏一行要 58 个字符，放不下。先把列间距从 2 减到 1，再不够才截断类型。
+    位置最长，横跨编号和状态两列；年份和版数都短，叠在一起；价格和类型靠右。年份放在编号下面的话，每行空出 8 个字符，普通手机上「Sample Studio Shanghai」和「Sample Studio Berlin」会截得一模一样。先把列间距从 2 减到 1，再不够才截断类型；宽出来的部分先给位置。
   - 连两行都放不下才横向滚动。
   - 可用宽度量 `<pre>` 外面的空 `<div>`，**不要量 `<pre>` 自己**：横向滚动时它会被内容撑宽，量出来又"放得下"，两种排版每一帧来回切，屏幕一直闪。
   - 表格占满容器时，不够一个字符的零头摊进 `letter-spacing`，右边距才和左边一样宽。
   - 横线（列名下、表尾、分组标题）**多写一些再按宽度裁掉，不要数字符**：Space Mono 里没有 `─`，浏览器拿别的字体顶替，宽度不一样，数字符会短一截。横线的字距归零，否则一格一格断开。
   - 字宽用一把 100ch 的尺子量，不要写死像素。字号手机 11px、电脑 12px。不要为了塞下更多而再缩小字号，也不要隐藏列。
-- **表头固定英文 ASCII（`TERMINAL_HEADER`）**：中文字符在等宽字体里占两格，`padEnd` 按一格算会错位。表头吸顶。
+- **宽度用 `columnsOf` 量，不要用 `.length`**：汉字约 1.67 个字符宽，按字数算时中文位置名会挤出表格，在手机上被屏幕边缘切掉。含汉字的格子再装进固定宽度的 `inline-block`，后面的列才对得齐（补空格只能补整数个）。改排版时要用中文位置名看一遍。
+- **表头固定英文 ASCII（`TERMINAL_HEADER`）**：和 `$` 命令行是一套。表头吸顶。
+- **装饰字符 `select-none`，分组标题的文字放在一个 `<span>` 里**：选中复制时得到一行「状态: 已售 (12)」，而不是拆成五行加一长串横线。
 - **行高**：手机单行 30px、两行 44px。单行不到 44px 是有意的：整行都是触控区，再高一屏就看不到几行了。
 - **hover 用 Tailwind `hover:` 修饰符（不再用 React state）**：原实现把 `hoveredId` 存 React state，每次 mouseEnter/Leave 触发 137 行整表重渲染（O(n) per hover）。改用 `hover:bg-foreground/10` CSS-only 后 0 次重渲染，触摸设备也不会卡在"最后 hover"的 stuck 状态。
 - **row.id 防御**：edition.id 在 DB 层是 NOT NULL，但若数据异常（空字符串 / 测试 fixture 错误），不渲染 role=button，避免出现 navigate 到 `/editions/` 死链。
@@ -384,11 +386,11 @@ URL state：`?sel=artwork:UUID`（key=`sel`，value `${kind}:${id}`）。解析�
 | `touchSelect.test.tsx` | 10 — 手机上 Strata / Markets / Diaspora 都是先选中再打开、点偏也算 / 选中后短时间内信息条不接触摸、页面不滚 / `touch-action` / ≥ lg 手指直接打开、鼠标悬停恢复 / 时间轴排在图形前面 |
 | `useTouchTap.test.ts` / `diasporaLabels.test.ts` | 3 / 6 — 最近元素和重叠轮换 / 标签放置 |
 | `useTimelineCutoff.test.tsx` / `TimelineScrubSurface.test.tsx` / `TimelinePlayButton.test.tsx` | 5 / 9 / 2 — 松手才写 URL、播放停在最新 / 触摸判断方向、取消、两端可按、键盘和焦点 / 按钮 |
-| `useMainScrollRestoration.test.tsx` / `useHistoryState.test.tsx` | 4 / 1 — 返回恢复位置和状态 |
+| `useMainScrollRestoration.test.tsx` / `useHistoryState.test.tsx` | 5 / 1 — 返回恢复位置和状态 |
 | `useAuth.test.tsx` / `queryClient.test.ts` / `cachedOnError.test.tsx` | 9 / 3 / 2 — 断网、慢网、重新联网重取、断网登出、换人清缓存 / 断网直接报错 / 有缓存时不显示错误页 |
 | `strataUtils.test.ts` | 72 — year 解析 / swimlane 分组 + 排序 / `(untyped)` 处理 / 高度 log scale / stack 满了水平蔓延 / `buildLaneStats`（ownership 4 桶 + degenerate OR / edition 链聚合 / yearSpan 空与非空 / untyped 保留 / 兜底 held） |
 | `marketsUtils.test.ts` | 43 — `spreadDots` / `layoutMarkets` / 过滤 sold/有价 / 中位数 / 半径归一化 / 边界 / `filterSalesByDateCutoff`（M1）/ `getSalesWithoutPrice`（M2）/ `buildActivityHistogram`（M1.5 优化：年/月 kind 切换 / 连续空桶 / 同 bin 多命中累加 / maxCount / minISO maxISO） |
-| `terminalUtils.test.ts` | 38 — `layoutTerminal`（含两行共用列） / `formatRecord` / inventory 自然排序 / edition label 4 种 / location 拼接 / group 分桶 / markets line |
+| `terminalUtils.test.ts` | 41 — `layoutTerminal`（含两行共用列、中文宽度） / `fitRecord` / inventory 自然排序 / edition label 4 种 / location 拼接 / group 分桶 / markets line |
 | `TerminalView.test.tsx` | 16 — 零头摊进字距、横线按宽度裁 / 量外框不量 `<pre>` / 行 role=button + tabIndex / 点击 navigate / 键盘 Enter+Space / 其他键不触发 / 分组 heading + aria-hidden 装饰 / 说明和 `$` 只出现一次 / ASCII 表头 / 返回后分组还在 / row.id 防御 / separator 对 SR 隐藏 / Phase 2 selection row highlight（M3a）/ Phase 2 null 不渲染（M3a） |
 | `useVisualizationSelection.test.tsx` | 13 — parseSelectionParam null / 空 / artwork / 未知 kind / 无冒号 / 空 id / serializeSelection / hook 无 sel = null / hook 解析 sel / hook setSelection 写 URL / setSelection(null) 删 URL / isSelected / 非法 sel fallback（M3a） |
 | `diasporaUtils.test.ts` | 92 — 节点关联 / 中心选择 tie-breaker / 同心环布局 / 边聚合 / tracked stat / `getGhostNodes`（M2 @deprecated）/ `buildConstellation`（M6 + firstSaleDate）/ `layoutConstellation` time-spiral（R 80/260/300 v1.6.x 第三轮放大 + **viewBox 1200×680 / center (600, 340) / ASPECT_X=1.55 椭圆化 v1.6.x 第四轮**）/ **phyllotaxis 黄金角 angle 分配（v1.6.x 第二轮）+ 碰撞推开（密集 fixture 所有 chord ≥ r_a+r_b-1，v1.6.x 第三轮加力 step 0.10 / iters 16 / pad 6 / 第四轮 chord 计算用 stretched x）** / `getNodeVisual`（含 v1.6.x 第二轮 anonymous r=3.5 + opacity=0.55）/ `generateOrganicPath`（v1.6.x 第六/七轮：6 段 Catmull-Rom C cubic + ±40% + FNV-1a hash，max/min ratio ≥3/5 > 1.5 **+ 至少 1 个 > 1.8 防 hash silent degradation**）/ **`buildGhostEditions`** / **`layoutGhostRing`（**R=320 默认 v1.6.x 第八轮 340→320 修顶部出 viewBox bug** + 椭圆化 x 拉伸 / -π/2 起点 12 点钟落 (cx, cy-r) / ellipse 不变量 ((x-cx)/(r·ASPECT_X))²+((y-cy)/r)²=1）** / `namedNodeRadius`（legacy @deprecated） |

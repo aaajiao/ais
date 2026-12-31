@@ -55,7 +55,7 @@ export function InfoDock({
               'transition-[bottom] duration-200 motion-reduce:transition-none',
               'nav-hidden:-bottom-[var(--spacing-nav-bottom)] nav-hidden:pb-[max(0.75rem,var(--safe-area-bottom))]',
               'max-h-[45dvh] overflow-y-auto overscroll-contain',
-              'short:mx-0 short:w-[22rem] short:max-w-[50%] short:border short:max-h-[60dvh]',
+              'short:mx-0 short:w-[22rem] short:max-w-[50%] short:border short:max-h-[min(60dvh,calc(100dvh-var(--spacing-nav-bottom)-var(--clock-bottom)-0.5rem))]',
               'short:nav-hidden:-bottom-[var(--spacing-nav-height)] short:nav-hidden:pb-3',
               side === 'left' ? 'short:mr-auto' : 'short:ml-auto',
               settledKey !== dockKey && 'pointer-events-none',

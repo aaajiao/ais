@@ -403,7 +403,7 @@ export default function PublicView() {
       {/* 顶部导航栏 - 仅在从应用内跳转时显示（管理员预览场景） */}
       {showBackButton && (
         <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm border-b border-border supports-[backdrop-filter]:bg-background/80">
-          <div className="max-w-7xl mx-auto px-4 h-12 flex items-center">
+          <div className="max-w-7xl mx-auto clock-row h-12 flex items-center">
             <IconButton
               variant="ghost"
               size="sm"
@@ -418,7 +418,7 @@ export default function PublicView() {
 
       {/* 头部 */}
       <header className="border-b border-border">
-        <div className="max-w-7xl mx-auto px-6 py-8">
+        <div className="max-w-7xl mx-auto pl-[max(1.5rem,var(--clock-left))] pr-[max(1.5rem,var(--clock-right))] py-8">
           <h1 className="text-2xl md:text-3xl font-medium">{data.location.name}</h1>
           <p className="text-muted-foreground mt-2">
             {t('subtitle', { count: data.total })}

@@ -3,6 +3,7 @@ import type {
   VizEdition,
   VizLocation,
 } from '@/hooks/queries/useVisualizationData';
+import { estimateTextWidth, truncateToWidth } from './svgText';
 
 // ──────────────────────────────────────────────
 // 类型
@@ -351,7 +352,10 @@ export function rowCells(row: TerminalRow): Record<TerminalColumn, string> {
 
 export interface TerminalCell {
   column: TerminalColumn;
+  /** 占几个等宽字符 */
   width: number;
+  /** 靠右对齐：价格，和叠在它下面的类型 */
+  alignEnd?: boolean;
 }
 
 export interface TerminalLayout {
@@ -393,7 +397,7 @@ export function layoutTerminal(
   ) as Record<TerminalColumn, number>;
   for (const row of rows) {
     const cells = rowCells(row);
-    for (const c of ONE_LINE) natural[c] = Math.max(natural[c], cells[c].length);
+    for (const c of ONE_LINE) natural[c] = Math.max(natural[c], columnsOf(cells[c]));
   }
 
   const oneLine =
@@ -403,39 +407,50 @@ export function layoutTerminal(
   if (excess === 0 || natural.location - excess >= MIN_LOCATION) {
     natural.location -= excess;
     return {
-      lines: [ONE_LINE.map((column) => ({ column, width: natural[column] }))],
+      lines: [
+        ONE_LINE.map((column) => ({
+          column,
+          width: natural[column],
+          alignEnd: column === 'price',
+        })),
+      ],
       gap: 2,
       width: oneLine - excess,
       overflows: false,
     };
   }
 
-  // 两行共用同一组列，上下对得齐：
+  // 两行共用同一组列边，上下对得齐：
   //   inv    status   ed          price
-  //   year   type     location…
-  // 状态和类型叠在一起，是因为它们一样长（in_production / Digital Printing）；版数很短，
-  // 放在位置上面。换成 inv / ed / status 的话，外屏一行要 58 个字符，放不下。
-  const a = Math.max(natural.inv, natural.year);
-  let b = Math.max(natural.status, natural.type);
-  const rest = a + natural.edition + natural.price;
-  const gap = rest + b + 2 * 3 <= limit ? 2 : 1;
-  // 还差几个字符（360px 的手机）就截断类型，状态不截
-  b = Math.max(natural.status, Math.min(b, limit - rest - gap * 3));
-  const width = Math.max(limit, rest + b + gap * 3);
+  //   location…       year         type
+  // 位置最长，占编号加状态两列的宽度；年份和版数都短，叠在一起；类型在价格下面，一样靠右。
+  const a = natural.inv;
+  let b = natural.status;
+  const tail = Math.max(natural.price, natural.type);
+  const edition = Math.max(natural.edition, TERMINAL_HEADER.year.length);
+  const gap =
+    a + b + Math.max(edition, natural.year) + tail + 2 * 3 <= limit ? 2 : 1;
+  // 年份通常 4 个字符。写成「2015-2019」这种长的，有空位才加宽，否则截断
+  const free = limit - a - b - natural.price - gap * 3;
+  const c = Math.max(edition, Math.min(natural.year, free));
+  // 屏幕宽一些时，多出来的先给位置，直到最长的也不用截断；再多才留在价格左边
+  const spare = limit - a - b - c - tail - gap * 3;
+  b += Math.max(0, Math.min(spare, natural.location - a - gap - b));
+  // 价格一定放得下；还差几个字符（360px 的手机）就截断类型
+  const width = Math.max(limit, a + b + c + natural.price + gap * 3);
+  const d = width - a - b - c - gap * 3;
   return {
     lines: [
       [
         { column: 'inv', width: a },
         { column: 'status', width: b },
-        { column: 'edition', width: natural.edition },
-        // 价格吃掉剩下的宽度，靠右对齐
-        { column: 'price', width: width - a - b - natural.edition - gap * 3 },
+        { column: 'edition', width: c },
+        { column: 'price', width: d, alignEnd: true },
       ],
       [
-        { column: 'year', width: a },
-        { column: 'type', width: b },
-        // 位置吃掉剩下的宽度，太长时截断
-        { column: 'location', width: width - a - b - gap * 2 },
+        { column: 'location', width: a + gap + b },
+        { column: 'year', width: c },
+        { column: 'type', width: d, alignEnd: true },
       ],
     ],
     gap,
@@ -444,21 +459,39 @@ export function layoutTerminal(
   };
 }
 
-/** 按排版把一条记录拼成文字：补空格对齐，价格靠右，超长的截断加 … */
-export function formatRecord(
+/** 一个值占几个等宽字符。汉字比西文宽（11px 比 6.6px），按字数算会挤出表格 */
+export function columnsOf(text: string): number {
+  return Math.ceil(estimateTextWidth(text, 1) / 0.6 - 1e-6);
+}
+
+/** 截到 `width` 个字符宽，超出的部分换成 … */
+export function fitColumns(text: string, width: number): string {
+  return columnsOf(text) <= width ? text : truncateToWidth(text, width * 0.6 + 1e-6, 1);
+}
+
+export interface FittedCell {
+  /** 截断并补好空格的文字 */
+  text: string;
+  width: number;
+  /** 含汉字：补整数个空格凑不齐列宽，要用固定宽度的盒子装 */
+  wide: boolean;
+}
+
+/** 按排版把一条记录排好：每行有哪些格子，格子里是补齐了空格的文字 */
+export function fitRecord(
   cells: Record<TerminalColumn, string>,
-  { lines, gap }: TerminalLayout
-): string {
-  return lines
-    .map((line) =>
-      line
-        .map(({ column, width }) => {
-          const value = cells[column];
-          const fitted =
-            value.length > width ? value.slice(0, Math.max(0, width - 1)) + '…' : value;
-          return column === 'price' ? fitted.padStart(width) : fitted.padEnd(width);
-        })
-        .join(' '.repeat(gap))
-    )
-    .join('\n');
+  { lines }: TerminalLayout
+): FittedCell[][] {
+  return lines.map((line) =>
+    line.map(({ column, width, alignEnd }) => {
+      const value = fitColumns(cells[column], width);
+      const used = columnsOf(value);
+      const pad = ' '.repeat(Math.max(0, width - used));
+      return {
+        text: alignEnd ? pad + value : value + pad,
+        width,
+        wide: used !== [...value].length,
+      };
+    })
+  );
 }

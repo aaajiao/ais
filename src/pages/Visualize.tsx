@@ -142,7 +142,7 @@ export default function Visualize() {
 
       {/* 手上有数据但这次没刷新成功：图照常看，只用一行说明数据是什么时候的 */}
       {isError && data && (
-        <p role="status" className="text-xs font-mono text-muted-foreground">
+        <p role="status" className="max-lg:pl-[max(0px,calc(var(--clock-left)-1rem))] max-lg:pr-[max(0px,calc(var(--clock-right)-1rem))] text-xs font-mono text-muted-foreground">
           {t('stale', {
             time: new Date(data.fetchedAt).toLocaleString(i18n.language, {
               dateStyle: 'medium',

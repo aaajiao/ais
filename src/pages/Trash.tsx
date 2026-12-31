@@ -246,7 +246,7 @@ export default function Trash() {
 
                 {/* 作品信息 */}
                 <div className="flex-1 min-w-0">
-                  <h3 className="font-medium line-clamp-2 lg:line-clamp-1 text-muted-foreground">
+                  <h3 className="font-medium line-clamp-2 lg:line-clamp-1 wrap-anywhere text-muted-foreground">
                     {artwork.title_en}
                     {artwork.title_cn && (
                       <span className="ml-2">{artwork.title_cn}</span>

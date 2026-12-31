@@ -361,7 +361,7 @@ export default function Artworks() {
           'flex items-center justify-between mb-6',
           // 手机上整页一起滚，批量操作的按钮要留在手边
           selectMode
-            ? 'max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:-mx-4 max-lg:clock-row max-lg:-mt-3 max-lg:mb-3 max-lg:py-3 max-lg:bg-background'
+            ? 'max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:-mx-4 max-lg:clock-row max-lg:-mt-3 max-lg:mb-[max(0.75rem,calc(var(--clock-bottom)-var(--spacing-header-mobile)-4rem))] max-lg:py-3 max-lg:bg-background'
             : 'clock-title'
         )}
       >

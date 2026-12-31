@@ -5,8 +5,9 @@ import {
   buildLocationName,
   buildPriceLabel,
   buildRows,
+  columnsOf,
   computeStats,
-  formatRecord,
+  fitRecord,
   groupRows,
   layoutTerminal,
   naturalCompare,
@@ -301,7 +302,7 @@ describe('buildPriceLabel', () => {
 });
 
 // ──────────────────────────────────────────────
-// layoutTerminal / formatRecord
+// layoutTerminal / fitRecord
 // ──────────────────────────────────────────────
 
 describe('layoutTerminal', () => {
@@ -323,9 +324,13 @@ describe('layoutTerminal', () => {
   );
   // 4+16+12+3+9+31+11 + 6×2
   const ONE_LINE_WIDTH = 98;
+  const linesOf = (cells: ReturnType<typeof rowCells>, layout: ReturnType<typeof layoutTerminal>) =>
+    fitRecord(cells, layout).map((line) =>
+      line.map(({ text }) => text).join(' '.repeat(layout.gap))
+    );
   const textOf = (available: number | null) => {
     const layout = layoutTerminal(rows, available);
-    return rows.map((r) => formatRecord(rowCells(r), layout).split('\n'));
+    return rows.map((r) => linesOf(rowCells(r), layout));
   };
 
   it('没量到宽度 / 放得下 → 一行，列宽取最长的值', () => {
@@ -355,50 +360,95 @@ describe('layoutTerminal', () => {
     }
     const [first] = textOf(50);
     expect(first[0]).toMatch(/^AAJ-2017-001 {2}sold +1\/3 +CNY 125,800$/);
-    expect(first[1]).toMatch(/^2017 +Digital Printing {2}Tabula Rasa/);
+    expect(first[1]).toMatch(/^Tabula Rasa Lond.*… {2}2017 +Digital Printing$/);
   });
 
-  it('两行共用一组列：编号 / 年份、状态 / 类型、版数 / 位置上下对齐', () => {
-    // 91 = Duo 内屏竖放，49 = 外屏，45 = 360px 的手机
-    for (const available of [91, 50, 49, 45]) {
-      const { lines } = layoutTerminal(rows, available);
-      const starts = lines.map((line) => {
+  it('两行共用列边：位置横跨编号和状态，版数 / 年份左对齐，价格 / 类型右对齐', () => {
+    // 91 = Duo 内屏竖放，61 = 外屏全屏，52 = iPhone 17，45 = 360px 的手机
+    for (const available of [91, 61, 52, 49, 45]) {
+      const { lines, gap, width } = layoutTerminal(rows, available);
+      const edges = lines.map((line) => {
         let x = 0;
-        return line.map(({ width }) => {
+        return line.map((cell) => {
           const start = x;
-          x += width + layoutTerminal(rows, available).gap;
-          return start;
+          x += cell.width + gap;
+          return { start, end: x - gap };
         });
       });
       expect(lines[0].map((c) => c.column)).toEqual(['inv', 'status', 'edition', 'price']);
-      expect(lines[1].map((c) => c.column)).toEqual(['year', 'type', 'location']);
-      expect(starts[0].slice(0, 3)).toEqual(starts[1]);
+      expect(lines[1].map((c) => c.column)).toEqual(['location', 'year', 'type']);
+      expect(edges[1][0]).toEqual({ start: 0, end: edges[0][1].end });
+      expect(edges[1].slice(1)).toEqual(edges[0].slice(2));
+      expect(edges[0][3].end).toBe(width);
     }
   });
 
+  it('宽出来的部分先给位置，放得下就不截断', () => {
+    // 位置 31 + 年份 4 + 类型 16 + 2×2 = 55
+    expect(textOf(55)[0][1]).toContain('Tabula Rasa London (London, UK)  2017  Digital');
+    expect(textOf(54)[0][1]).toContain('…');
+    expect(textOf(91)[0][1]).toContain('Tabula Rasa London (London, UK)  2017 ');
+  });
+
   it('列间距从 2 减到 1，再不够才截断类型；状态和价格不截', () => {
-    // 12 + 16 + 3 + 11 = 42，加 3 个列间距
-    expect(layoutTerminal(rows, 48).gap).toBe(2);
-    expect(layoutTerminal(rows, 47).gap).toBe(1);
-    expect(textOf(45)[0][1]).toContain('Digital Printing');
+    // 12 + 9 + 4 + 16 = 41，加 3 个列间距
+    expect(layoutTerminal(rows, 47).gap).toBe(2);
+    expect(layoutTerminal(rows, 46).gap).toBe(1);
+    expect(textOf(44)[0][1]).toMatch(/ Digital Printing$/);
     const [narrow] = textOf(42);
-    expect(narrow[1]).toContain('Digital Prin…');
-    expect(narrow[0]).toMatch(/^AAJ-2017-001 sold +1\/3 CNY 125,800$/);
+    expect(narrow[1]).toMatch(/ Digital Print…$/);
+    expect(narrow[0]).toMatch(/^AAJ-2017-001 sold +1\/3 +CNY 125,800$/);
     expect(layoutTerminal(rows, 42).overflows).toBe(false);
+  });
+
+  it('年份写得很长时截断年份，不挤价格', () => {
+    const long = buildRows(
+      [makeArtwork({ id: 'a', year: '2015-2019 (ongoing series)', type: 'Video' })],
+      [makeEdition({ artwork_id: 'a', sale_price: 125800, sale_currency: 'CNY' })],
+      []
+    );
+    const layout = layoutTerminal(long, 52);
+    expect(layout).toMatchObject({ width: 52, overflows: false });
+    const [l1, l2] = linesOf(rowCells(long[0]), layout);
+    expect(l1).toMatch(/CNY 125,800$/);
+    expect(l2).toMatch(/2015-2019.*… +Video$/);
+  });
+
+  it('汉字按实际宽度算：不挤出表格，超长的有省略号', () => {
+    const cn = buildRows(
+      [makeArtwork({ id: 'a', type: '装置' })],
+      [makeEdition({ artwork_id: 'a', location_id: 'loc-1' })],
+      [makeLocation({ name: '上海当代艺术博物馆', city: 'Shanghai', country: 'China' })]
+    );
+    for (const available of [45, 52, 61, 91, null]) {
+      const layout = layoutTerminal(cn, available);
+      for (const line of linesOf(rowCells(cn[0]), layout)) {
+        expect(columnsOf(line)).toBeLessThanOrEqual(layout.width);
+      }
+    }
+    // 9 个汉字，每个 1.67 列，加上 ' (Shanghai, China)' = 33 列，按字数算只有 27
+    const [, cells] = fitRecord(rowCells(cn[0]), layoutTerminal(cn, 45));
+    expect(cells[0]).toMatchObject({ wide: true });
+    expect(cells[0].text.trimEnd()).toMatch(/^上海当代艺术博物馆 \(.*…$/);
+    expect(cells[1]).toMatchObject({ wide: false });
+    // 放得下的宽度就完整显示
+    expect(linesOf(rowCells(cn[0]), layoutTerminal(cn, 61))[1]).toContain('(Shanghai, China)');
   });
 
   it('缺失的字段显示 ─，不留空', () => {
     const missing = textOf(50)[1];
     expect(missing[0]).toMatch(/^─ .*─$/);
-    expect(missing[1]).toMatch(/─\s*$/);
+    expect(missing[1]).toMatch(/^─ /);
   });
 
-  it('列名和数据用同一套列宽，左边对齐', () => {
+  it('列名和数据用同一套列宽：左对齐的列对左边，右对齐的列对右边', () => {
     const layout = layoutTerminal(rows, 50);
-    const [h1, h2] = formatRecord(TERMINAL_HEADER, layout).split('\n');
+    const [h1, h2] = linesOf(TERMINAL_HEADER, layout);
     const [[r1, r2]] = textOf(50);
     expect(h1.indexOf('status')).toBe(r1.indexOf('sold'));
-    expect(h2.indexOf('location')).toBe(r2.indexOf('Tabula'));
+    expect(h2.indexOf('year')).toBe(r2.indexOf('2017'));
+    expect(h1).toMatch(/price$/);
+    expect(h2).toMatch(/type$/);
   });
 
   it('连第一行都放不下 → 标记 overflows，交给横向滚动', () => {
