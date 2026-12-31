@@ -105,8 +105,9 @@ export default function Visualize() {
       </header>
 
       {/* Tab bar —— 移动端吸顶：终端视图有几千像素长，切视图不该先滚回顶部。
-          -mx-4 px-4 让底色铺满整宽，内容从下面滚过时不露边 */}
-      <nav className="flex items-center justify-between border-b border-border gap-2 max-lg:sticky max-lg:top-0 max-lg:z-20 max-lg:-mx-4 max-lg:px-4 max-lg:-mt-3 bg-background">
+          -mx-4 让底色铺满整宽，内容从下面滚过时不露边。全屏时停在系统时间块的下沿，
+          before: 把它上面那一截也盖住 */}
+      <nav className="flex items-center justify-between border-b border-border gap-2 max-lg:sticky max-lg:top-[var(--spacing-sticky-top)] max-lg:z-20 max-lg:-mx-4 max-lg:clock-row max-lg:-mt-3 bg-background max-lg:before:absolute max-lg:before:inset-x-0 max-lg:before:bottom-full max-lg:before:h-[var(--spacing-sticky-top)] max-lg:before:bg-background">
         <div className="flex flex-1 lg:flex-none overflow-x-auto -mx-1 px-1 scrollbar-none">
           {tabs.map((tab) => {
             const selected = activeView === tab.key;
@@ -133,7 +134,7 @@ export default function Visualize() {
           label={t('refresh')}
           onClick={() => refetch()}
           disabled={isFetching}
-          className="max-lg:-mr-3 shrink-0 md:size-11 lg:size-10"
+          className="max-lg:mr-[min(0px,calc(var(--clock-row-right)-0.75rem))] shrink-0 md:size-11 lg:size-10"
         >
           <RefreshCw className={isFetching ? 'animate-spin' : ''} />
         </IconButton>
@@ -141,7 +142,7 @@ export default function Visualize() {
 
       {/* 手上有数据但这次没刷新成功：图照常看，只用一行说明数据是什么时候的 */}
       {isError && data && (
-        <p role="status" className="text-xs font-mono text-muted-foreground">
+        <p role="status" className="max-lg:pl-[max(0px,calc(var(--clock-left)-1rem))] max-lg:pr-[max(0px,calc(var(--clock-right)-1rem))] text-xs font-mono text-muted-foreground">
           {t('stale', {
             time: new Date(data.fetchedAt).toLocaleString(i18n.language, {
               dateStyle: 'medium',

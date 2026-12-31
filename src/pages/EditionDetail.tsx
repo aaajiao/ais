@@ -174,7 +174,7 @@ export default function EditionDetail() {
   // 加载状态
   if (loading) {
     return (
-      <div className="p-6">
+      <div className="p-4 lg:p-6">
         <div className="h-8 w-24 bg-muted rounded mb-6 animate-pulse" />
         <div className="bg-card border border-border rounded-xl p-6 mb-6">
           <div className="flex flex-col min-[720px]:flex-row gap-6">
@@ -196,7 +196,7 @@ export default function EditionDetail() {
   const isGone = (editionError as { code?: string } | null)?.code === 'PGRST116';
   if (!edition || isGone) {
     return (
-      <div className="p-6">
+      <div className="p-4 lg:p-6">
         <a
           href="/editions"
           onClick={handleBack}
@@ -212,7 +212,7 @@ export default function EditionDetail() {
   }
 
   return (
-    <div className="p-6 pb-[var(--spacing-page-bottom)] lg:pb-6">
+    <div className="p-4 lg:p-6 pb-[var(--spacing-page-bottom)] lg:pb-6">
       {/* 编辑对话框 */}
       <EditionEditDialog
         isOpen={showEditDialog}
@@ -250,7 +250,7 @@ export default function EditionDetail() {
       )}
 
       {/* 返回链接 */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between clock-title mb-6">
         <a
           href="/editions"
           onClick={handleBack}
@@ -315,7 +315,7 @@ export default function EditionDetail() {
       </div>
 
       {/* 底部操作栏 */}
-      <div data-nav-bar className="max-lg:transition-transform max-lg:duration-200 motion-reduce:transition-none nav-hidden:translate-y-[calc(100%+var(--spacing-nav-bottom))] fixed bottom-[var(--spacing-nav-bottom)] left-0 right-0 lg:bottom-0 lg:static lg:mt-6 bg-card border-t lg:border border-border p-4 lg:rounded-xl flex gap-3 lg:justify-end z-40">
+      <div data-nav-bar className="max-lg:transition-transform max-lg:duration-200 motion-reduce:transition-none nav-hidden:translate-y-[calc(100%+var(--spacing-nav-bottom))] fixed bottom-[var(--spacing-nav-bottom)] left-0 right-0 lg:bottom-0 lg:static lg:mt-6 bg-background lg:bg-card border-t lg:border border-border p-4 lg:rounded-xl flex gap-3 lg:justify-end z-30">
         <Button
           onClick={handleChatAction}
           className="flex-1 lg:flex-none"

@@ -69,9 +69,10 @@ export function StatusIndicator({
     lg: 'text-base',
   };
 
+  // relative：下面的 sr-only 是绝对定位，不圈住会从横向滚动的筛选条里跑出去，把 <main> 撑宽
   return (
     <span
-      className={`inline-flex items-center gap-2 ${className}`}
+      className={`relative inline-flex items-center gap-2 ${className}`}
       title={label}
     >
       <span

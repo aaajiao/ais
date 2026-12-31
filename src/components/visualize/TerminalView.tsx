@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useElementSize } from '@/hooks/useElementSize';
@@ -12,16 +12,18 @@ import type {
 import { cn } from '@/lib/utils';
 import {
   buildRows,
+  columnsOf,
   computeStats,
-  formatRecord,
+  fitColumns,
+  fitRecord,
   groupRows,
   layoutTerminal,
   rowCells,
   TERMINAL_HEADER,
   type GroupBy,
+  type TerminalColumn,
   type TerminalRow,
 } from './terminalUtils';
-import { estimateTextWidth, truncateToWidth } from './svgText';
 import { ViewDescription, ViewHeader } from './ViewHeader';
 
 export interface TerminalViewProps {
@@ -36,8 +38,6 @@ export interface TerminalViewProps {
 }
 
 const DASH = '─';
-/** 估宽函数按 em 算，等宽西文一个字符 0.6em */
-const CHAR_EM = 0.6;
 
 const GROUP_BY_OPTIONS: GroupBy[] = ['none', 'status', 'year', 'location'];
 
@@ -77,7 +77,23 @@ export default function TerminalView({
       : null;
   const layout = useMemo(() => layoutTerminal(rows, available), [rows, available]);
   const isStacked = layout.lines.length > 1;
-  const separator = DASH.repeat(layout.width);
+
+  // 表格占满容器时，把不够一个字符的零头摊进字距，右边距才和左边一样宽
+  const fills = layout.width === available;
+  const tracking = fills ? area.width / layout.width - ruler.width / 100 : 0;
+  const tableWidth = fills ? undefined : `${layout.width}ch`;
+  // Space Mono 没有 ─，浏览器拿别的字体顶替，宽度不一样。所以横线多写一些，再按表格的
+  // 宽度裁掉，不能数字符。字距也要归零，否则一格一格断开
+  const dashes = DASH.repeat(Math.ceil(layout.width * 1.3));
+  const separator = (
+    <span
+      aria-hidden="true"
+      className="block overflow-hidden tracking-normal text-muted-foreground select-none"
+      style={{ width: tableWidth }}
+    >
+      {dashes}
+    </span>
+  );
 
   const fetchedAtFormatted = useMemo(() => {
     try {
@@ -89,6 +105,38 @@ export default function TerminalView({
   }, [fetchedAt]);
   const todayStr = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
+  // 一条记录。含汉字的格子装进固定宽度的盒子：汉字不是西文的整数倍宽，补空格会差几个像素，
+  // 后面的列就歪了。其余的连成一整段文字：一格一个节点的话，上千行切换分组会慢一倍
+  const renderRecord = (cells: Record<TerminalColumn, string>) => {
+    const parts: ReactNode[] = [];
+    let run = '';
+    fitRecord(cells, layout).forEach((line, li) => {
+      if (li > 0) run += '\n';
+      line.forEach(({ text, width, wide }, ci) => {
+        if (ci > 0) run += ' '.repeat(layout.gap);
+        if (!wide) {
+          run += text;
+          return;
+        }
+        parts.push(
+          run,
+          <span
+            key={`${li}-${ci}`}
+            className={cn(
+              'inline-block overflow-hidden align-top',
+              layout.lines[li][ci].alignEnd && 'text-right'
+            )}
+            style={{ width: `calc(${width} * (1ch + ${tracking}px))` }}
+          >
+            {text}
+          </span>
+        );
+        run = '';
+      });
+    });
+    return [...parts, run];
+  };
+
   // 组标题（ASCII box-drawing）。装饰字符 aria-hidden，否则会被读成
   // "line drawings light arc down and right"
   const renderGroupHeader = (key: string, count: number) => {
@@ -96,23 +144,26 @@ export default function TerminalView({
     const groupLabel = t(`terminal.groupBy.${groupBy}`);
     const displayKey = groupBy === 'status' ? tStatus(key) : key;
     const suffix = ` (${count}) `;
-    // 汉字比两个等宽字符窄一点，按实际宽度补横线，右上角才对得齐
-    const room = (layout.width - 3 - suffix.length) * CHAR_EM;
-    const label = truncateToWidth(` ${groupLabel}: ${displayKey}`, room, 1) + suffix;
-    const fill = Math.max(
-      0,
-      Math.floor(layout.width - 3 - estimateTextWidth(label, 1) / CHAR_EM)
+    const label = fitColumns(
+      `${groupLabel}: ${displayKey}`,
+      layout.width - 4 - columnsOf(suffix)
     );
+    // 横线填满标题和右上角之间的空隙。汉字不等于两个等宽字符，数字符是对不齐的。
+    // 装饰字符不能选中，复制出来就是一行「状态: 已售 (12)」
     return (
       <span
         role="heading"
         aria-level={3}
         aria-label={`${groupLabel}: ${displayKey} (${count})`}
-        className="text-muted-foreground"
+        className="flex text-muted-foreground"
+        style={{ width: tableWidth }}
       >
-        <span aria-hidden="true">{'╭─'}</span>
-        <span aria-hidden="true">{label}</span>
-        <span aria-hidden="true">{DASH.repeat(fill) + '╮'}</span>
+        <span aria-hidden="true" className="shrink-0 tracking-normal select-none">{'╭─'}</span>
+        <span aria-hidden="true" className="shrink-0">{` ${label}${suffix}`}</span>
+        <span aria-hidden="true" className="w-0 grow overflow-hidden tracking-normal select-none">
+          {dashes}
+        </span>
+        <span aria-hidden="true" className="shrink-0 tracking-normal select-none">╮</span>
       </span>
     );
   };
@@ -166,7 +217,7 @@ export default function TerminalView({
             : 'text-muted-foreground'
         )}
       >
-        {formatRecord(rowCells(row), layout)}
+        {renderRecord(rowCells(row))}
       </span>
     );
   };
@@ -175,7 +226,13 @@ export default function TerminalView({
     <div
       role="group"
       aria-label={t('terminal.groupBy.label')}
-      className={cn('flex lg:flex-wrap items-center lg:gap-2 text-xs', isShort && 'shrink-0')}
+      className={cn(
+        'flex lg:flex-wrap items-center lg:gap-2 text-xs',
+        // 切视图后这一行停在选项卡下面，正好和 iPhone Duo 角上的时间块同高
+        isShort
+          ? 'shrink-0'
+          : 'max-lg:pl-[max(0px,calc(var(--clock-left)-1rem))] max-lg:pr-[max(0px,calc(var(--clock-right)-1rem))]'
+      )}
     >
       <span className="hidden lg:inline text-muted-foreground uppercase tracking-wider">
         {t('terminal.groupBy.label')}
@@ -221,6 +278,7 @@ export default function TerminalView({
             'relative font-mono text-[11px] leading-4 lg:text-xs lg:leading-relaxed bg-muted/10 p-2 lg:p-4',
             layout.overflows && 'w-max min-w-full'
           )}
+          style={{ letterSpacing: tracking ? `${tracking}px` : undefined }}
         >
           <span
             ref={rulerRef}
@@ -239,16 +297,13 @@ export default function TerminalView({
           <span
             className={cn(
               'block bg-background -mx-2 px-2 lg:-mx-4 lg:px-4 pt-1',
-              !layout.overflows && 'sticky top-[45px] lg:top-0 z-10'
+              !layout.overflows && 'sticky top-[calc(var(--spacing-sticky-top)+45px)] lg:top-0 z-10'
             )}
           >
             <span className="text-foreground font-bold uppercase">
-              {formatRecord(TERMINAL_HEADER, layout)}
+              {renderRecord(TERMINAL_HEADER)}
             </span>
-            {'\n'}
-            <span className="text-muted-foreground" aria-hidden="true">
-              {separator}
-            </span>
+            {separator}
           </span>
 
           {groups.map((group, gi) => (
@@ -257,7 +312,6 @@ export default function TerminalView({
                 <>
                   {'\n'}
                   {renderGroupHeader(group.key, group.rows.length)}
-                  {'\n'}
                 </>
               )}
               {group.rows.map((row, ri) => renderRow(row, row.id || `${group.key}-${ri}`))}
@@ -265,10 +319,8 @@ export default function TerminalView({
           ))}
 
           {'\n'}
-          <span className="text-muted-foreground" aria-hidden="true">
-            {separator}
-          </span>
-          {'\n\n'}
+          {separator}
+          {'\n'}
           <span className="text-muted-foreground font-bold">{'$ '}</span>
           <span className="font-bold">{t('terminal.statPrompt')}</span>
           {'\n'}

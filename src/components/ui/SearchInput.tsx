@@ -1,5 +1,6 @@
 import { useRef, useEffect, useCallback } from 'react';
 import { useDebouncedCallback } from 'use-debounce';
+import { cn } from '@/lib/utils';
 
 interface SearchInputProps {
   /** 视觉显示值（受控） */
@@ -92,7 +93,7 @@ export function SearchInput({
       onCompositionStart={handleCompositionStart}
       onCompositionEnd={handleCompositionEnd}
       placeholder={placeholder}
-      className={className}
+      className={cn('placeholder:text-ellipsis', className)}
     />
   );
 }

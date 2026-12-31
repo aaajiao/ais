@@ -134,7 +134,7 @@ export default function Locations() {
 
   if (isLoading) {
     return (
-      <div className="p-6">
+      <div className="p-4 lg:p-6">
         <div className="animate-pulse space-y-4">
           <div className="h-8 w-48 bg-muted rounded"></div>
           <div className="h-12 bg-muted rounded"></div>
@@ -149,12 +149,13 @@ export default function Locations() {
   }
 
   return (
-    <div className="p-6 pb-[var(--spacing-nav-bottom)] lg:pb-6">
+    <div className="p-4 lg:p-6 pb-[var(--spacing-nav-bottom)] lg:pb-6">
       {/* 页面标题 */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
+      <div className="flex max-sm:flex-wrap items-center justify-between gap-x-4 clock-title mb-6">
+        {/* 手机上 contents：标题和按钮同一行，说明另起一行 */}
+        <div className="max-sm:contents">
           <h1 className="text-page-title">{t('title')}</h1>
-          <p className="text-muted-foreground mt-1">
+          <p className="text-muted-foreground mt-1 max-sm:order-1 max-sm:w-full">
             {t('subtitle', { count: totalLocations })}
           </p>
         </div>

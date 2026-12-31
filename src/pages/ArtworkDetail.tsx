@@ -201,7 +201,7 @@ export default function ArtworkDetail() {
 
   if (loading) {
     return (
-      <div className="p-6">
+      <div className="p-4 lg:p-6">
         {/* 骨架屏 */}
         <div className="h-8 w-24 bg-muted rounded mb-6 animate-pulse" />
         <div className="bg-card border border-border rounded-xl p-6">
@@ -222,7 +222,7 @@ export default function ArtworkDetail() {
   // 作品不存在时查询返回 null，不算出错；手上有缓存、只是没刷新成功，照常显示
   if (!artwork) {
     return (
-      <div className="p-6">
+      <div className="p-4 lg:p-6">
         <a
           href="/artworks"
           onClick={handleBack}
@@ -238,7 +238,7 @@ export default function ArtworkDetail() {
   }
 
   return (
-    <div className="p-6 pb-[var(--spacing-page-bottom)] lg:pb-6">
+    <div className="p-4 lg:p-6 pb-[var(--spacing-page-bottom)] lg:pb-6">
       {/* 导出对话框 */}
       {id && (
         <ExportDialog
@@ -270,7 +270,7 @@ export default function ArtworkDetail() {
       )}
 
       {/* 返回链接和删除按钮 */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between clock-title mb-6">
         <a
           href="/artworks"
           onClick={handleBack}
@@ -326,7 +326,7 @@ export default function ArtworkDetail() {
 
       {/* 底部操作栏 - 非编辑模式时显示 */}
       {!isEditing && (
-        <div data-nav-bar className="max-lg:transition-transform max-lg:duration-200 motion-reduce:transition-none nav-hidden:translate-y-[calc(100%+var(--spacing-nav-bottom))] fixed bottom-[var(--spacing-nav-bottom)] left-0 right-0 lg:bottom-0 lg:static lg:mt-6 bg-card border-t lg:border border-border p-4 lg:rounded-xl flex gap-3 lg:justify-end z-40">
+        <div data-nav-bar className="max-lg:transition-transform max-lg:duration-200 motion-reduce:transition-none nav-hidden:translate-y-[calc(100%+var(--spacing-nav-bottom))] fixed bottom-[var(--spacing-nav-bottom)] left-0 right-0 lg:bottom-0 lg:static lg:mt-6 bg-background lg:bg-card border-t lg:border border-border p-4 lg:rounded-xl flex gap-3 lg:justify-end z-30">
           <Button
             variant="secondary"
             onClick={() => setShowExportDialog(true)}

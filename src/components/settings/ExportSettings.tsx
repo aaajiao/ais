@@ -29,7 +29,7 @@ export default function ExportSettings() {
 
       <div className="space-y-4">
         {/* JSON 完整备份 */}
-        <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+        <div className="flex max-sm:flex-col sm:items-center justify-between gap-3 p-3 bg-muted/50 rounded-lg">
           <div>
             <p className="font-medium">{t('export.jsonBackup')}</p>
             <p className="text-sm text-muted-foreground">{t('export.jsonDescription')}</p>
@@ -40,7 +40,7 @@ export default function ExportSettings() {
         </div>
 
         {/* MD 完整备份（人类可读） */}
-        <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+        <div className="flex max-sm:flex-col sm:items-center justify-between gap-3 p-3 bg-muted/50 rounded-lg">
           <div>
             <p className="font-medium">{t('export.mdBackup')}</p>
             <p className="text-sm text-muted-foreground">{t('export.mdDescription')}</p>

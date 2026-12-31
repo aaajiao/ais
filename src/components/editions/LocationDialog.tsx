@@ -182,7 +182,7 @@ export default function LocationDialog({
 
   return (
     <div
-      className="modal-overlay fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 pb-[--spacing-modal-bottom]"
+      className="modal-overlay fixed inset-0 bg-black/50 flex items-center justify-center z-50 modal-pad"
       onClick={onClose}
     >
       <div
@@ -229,7 +229,7 @@ export default function LocationDialog({
                   type="button"
                   onClick={() => setFormData({ ...formData, type })}
                   className={`
-                    px-3 py-2 text-sm rounded-lg border flex items-center gap-2
+                    px-3 py-2 text-sm rounded-lg border flex items-center gap-2 text-left
                     transition-colors
                     ${formData.type === type
                       ? 'bg-primary text-primary-foreground border-primary'

@@ -66,7 +66,7 @@ export default function LocationItem({
         {/* 第一行：图标 + 名称 + 操作按钮 */}
         <div className="flex items-center gap-3">
           <span className="text-muted-foreground flex-shrink-0">{TYPE_ICONS[location.type]}</span>
-          <p className="font-medium truncate flex-1 min-w-0">{location.name}</p>
+          <p className="font-medium line-clamp-2 lg:line-clamp-1 wrap-anywhere flex-1 min-w-0">{location.name}</p>
 
           {/* 操作按钮 - 触摸设备始终可见，有 hover 能力的设备 hover 显示 */}
           <div

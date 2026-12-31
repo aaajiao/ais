@@ -414,14 +414,15 @@ import { Trash2, Pencil, X } from 'lucide-react';
 
 ```tsx
 {/* 页面容器需要足够的底部 padding */}
-<div className="p-6 pb-[var(--spacing-page-bottom)] lg:pb-6">
+{/* 手机左右留 16px，和顶栏的应用名对齐；电脑 24px。标题行加 clock-title，见「iPhone Duo 全屏」 */}
+<div className="p-4 lg:p-6 pb-[var(--spacing-page-bottom)] lg:pb-6">
   {/* 页面内容 */}
 </div>
 
 {/* 底部操作栏 - 使用 CSS 变量适配 safe-area */}
 <div className="fixed bottom-[var(--spacing-nav-bottom)] left-0 right-0 lg:bottom-0 lg:static lg:mt-6
-               bg-card border-t lg:border border-border p-4 lg:rounded-xl
-               flex gap-3 lg:justify-end z-40">
+               bg-background lg:bg-card border-t lg:border border-border p-4 lg:rounded-xl
+               flex gap-3 lg:justify-end z-30">
   <Button variant="secondary" className="flex-1 lg:flex-none">
     次要操作
   </Button>
@@ -445,9 +446,11 @@ import { Trash2, Pencil, X } from 'lucide-react';
 | 层级 | 元素 | 高度 | z-index |
 |------|------|------|---------|
 | 1 | Safe Area (Home Indicator) | 0-34px | - |
-| 2 | 全局底部导航 | 65px（矮横屏 45px） | z-50 |
-| 3 | 页面操作栏 | ~76px | z-40 |
+| 2 | 全局底部导航 | 65px（矮横屏 45px） | z-40 |
+| 3 | 页面操作栏 | ~76px | z-30 |
 | 4 | 页面内容 | - | - |
+
+对话框的遮罩是 z-50，**必须盖住上面两层**。导航也是 z-50 的话，它在 DOM 里排在后面，会压在对话框上：外屏只有 678px 高，长对话框的保存按钮正好被挡住（2026-12 修）。
 
 页面内容使用 `pb-[var(--spacing-page-bottom)]` 自动计算：导航栏 + safe-area + 操作栏高度
 
@@ -467,7 +470,36 @@ import { Trash2, Pencil, X } from 'lucide-react';
 - `<main>` 的底部 padding 不随收放变化，否则内容会跳。
 - 点底部导航里的当前页：没在顶部时先回到顶部，已经在顶部才照常导航。
 - 吸顶的选项卡（可视化）切换时，`navigate` 带上 `BELOW_APP_BAR`：新内容停在顶栏下面。回到最顶上的话选项卡会往下掉一个顶栏的高度，连点第二下就点到语言和明暗按钮了。
+- 底部导航和页面操作栏用页面底色 `bg-background`，不用 `bg-card`。
+- 五个标签 `flex-1` 等距，字号 11px。
+- 触屏上按钮、选项卡、导航不能被长按选中文字（`src/index.css` 的 `@media (pointer: coarse)`）；终端页的行、作品信息这类内容仍然可以选。
 - 手机上 `<main>` 必须只有一个子元素：`useMainScrollRestoration` 靠它的高度变化判断内容长好了没有。
+
+### iPhone Duo 全屏
+
+默认设置下，主屏幕 app 在 Duo 外屏右边让出 84pt、展开竖放顶上让出 82pt 给系统。`public/duo-fullscreen.js` 在 Duo 上换成透明状态栏、四边 `viewport-fit`、`display: fullscreen` 的 manifest，页面就铺满整块屏，时间和电量浮在角上（真机 iOS 27.3.1，2026-12-31）：
+
+| 姿态 | 页面 | inset | 时间块 |
+|------|------|-------|--------|
+| 外屏竖放 | 466×678 | 右 84、下 34 | 竖的，右上角，x 391 起、y 20 到 166 |
+| 展开竖放 | 669×951 | 上 82、下 34 | 横的，右上角，x 542 起、y 21 到 75 |
+
+- 状态栏样式和 manifest，iOS 只在「添加到主屏幕」那一刻读，已经装过的要重新添加：先在 Safari 里打开网站，等它自己刷新过一次（或者关掉标签页再打开），确认是新版；再删掉旧图标，重新添加。Safari 里还是旧版缓存时添加，得到的仍是旧布局。删图标会退出登录，也会清掉存在本机的对话记录、主题和模型选择。
+- 脚本给 `<html>` 加上 `duo-fullscreen` 类，下面的样式都只认它（`modal-pad` 除外，普通 iPhone 的刘海和 Home 条它也要让开）。其他设备没有这个类，布局不变。
+- 展开竖放时系统一开始给的视口只有 869px 高，底下空出一条。`src/index.css` 用 `--root-height` 把 `html, body` 写成 `100vh`，系统会补到 951（真机确认）。**不要**给普通 iPhone 开：默认状态栏下 `100vh` 比页面高一截（WebKit bug 316008）。也**不要**把里面的元素直接写成 `100lvh`：视口没补上时超出的部分画不出来。
+- 让开时间块的变量是 `--clock-*`，由 `env(safe-area-inset-*)` 算出来，其他设备上全是 0，不用写断点。
+- 内容铺满整宽，只有页面开头这一段让开：
+
+| 工具类 | 用在哪 |
+|--------|--------|
+| `clock-row` | 贴着屏幕顶的一整行（顶栏、吸顶的选项卡、批量操作栏），替代 `px-4` |
+| `clock-title` | 页面的标题行。留到时间块下沿，后面的内容用整宽 |
+| `clock-view` | 可视化每个视图的标题行（上面还有选项卡） |
+| `modal-pad` | 对话框遮罩 |
+
+- 新页面的标题行要加 `clock-title`；新的吸顶元素用 `top-[var(--spacing-sticky-top)]`。
+- 滚上去的内容会从时间块下面经过，和灵动岛一样，不用处理。但页面**自己停下来**的位置（刚打开、切视图、进入批量模式）不能有按钮被它挡住。已知的例外：外屏上切视图后，地层和市场的时间轴最右端（当前年份、手柄）停在时间块下面，往下拉一点就露出来。要避开得在标题下面多空 65px，不值得。
+- 横放时的 inset（右 84）是推测的，没有真机量过。
 
 **对话框按钮**（无需响应式宽度）：
 ```tsx
@@ -485,7 +517,7 @@ import { Trash2, Pencil, X } from 'lucide-react';
 
 ```tsx
 {/* 模态对话框标准实现 */}
-<div className="modal-overlay fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 pb-[--spacing-modal-bottom]">
+<div className="modal-overlay fixed inset-0 bg-black/50 flex items-center justify-center z-50 modal-pad">
   <div className="modal-content bg-card border border-border rounded-xl p-6 w-full max-w-md max-h-[85dvh] overflow-y-auto">
     {/* 对话框内容 */}
   </div>
@@ -496,8 +528,7 @@ import { Trash2, Pencil, X } from 'lucide-react';
 | 属性 | 值 | 说明 |
 |------|-----|------|
 | 外层 `modal-overlay` | CSS 类 | 阻止触摸手势，防止页面晃动 |
-| 外层 `p-4` | `1rem` | 基础内边距 |
-| 外层 `pb-[--spacing-modal-bottom]` | CSS 变量 | 底部额外加上 safe-area 高度（定义在 index.css） |
+| 外层 `modal-pad` | 工具类 | 四周 1rem，再加上各边的 safe-area（Home 条、iPhone Duo 的时间块），定义在 index.css |
 | 内层 `modal-content` | CSS 类 | 允许垂直滚动，防止滚动穿透 |
 | 内层 `max-h-[85dvh]` | 85% 动态视口高度 | 限制对话框最大高度 |
 | 内层 `overflow-y-auto` | 自动滚动 | 内容过多时可滚动 |

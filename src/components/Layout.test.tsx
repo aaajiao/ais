@@ -66,6 +66,8 @@ describe('Layout（手机）', () => {
     expect(root.dataset.nav).toBe('hidden');
     // 样式靠这个变体（src/index.css），少了它状态变了导航也不动
     expect(bar().className).toContain('nav-hidden:translate-y-full');
+    // 对话框的遮罩是 z-50，要盖得住导航，否则外屏上长对话框的保存按钮被挡住
+    expect(bar().className).toContain('z-40');
     swipeTo(350);
     expect(root.dataset.nav).toBeUndefined();
   });

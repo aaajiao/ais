@@ -3,6 +3,7 @@ import type {
   VizEdition,
   VizLocation,
 } from '@/hooks/queries/useVisualizationData';
+import { estimateTextWidth, truncateToWidth } from './svgText';
 
 // ──────────────────────────────────────────────
 // 类型
@@ -351,7 +352,10 @@ export function rowCells(row: TerminalRow): Record<TerminalColumn, string> {
 
 export interface TerminalCell {
   column: TerminalColumn;
+  /** 占几个等宽字符 */
   width: number;
+  /** 靠右对齐：价格，和叠在它下面的类型 */
+  alignEnd?: boolean;
 }
 
 export interface TerminalLayout {
@@ -376,8 +380,6 @@ const ONE_LINE: TerminalColumn[] = [
 ];
 /** 一行时位置列最窄能压到几个字符；再窄就拆成两行 */
 const MIN_LOCATION = 30;
-/** 窄屏第一行放认得出是哪件、在什么状态的信息 */
-const FIRST_LINE: TerminalColumn[] = ['inv', 'edition', 'status', 'price'];
 
 /**
  * 决定一条记录排成一行还是两行。列宽取实际最长的值；差一点放不下时先压缩位置列。
@@ -395,39 +397,61 @@ export function layoutTerminal(
   ) as Record<TerminalColumn, number>;
   for (const row of rows) {
     const cells = rowCells(row);
-    for (const c of ONE_LINE) natural[c] = Math.max(natural[c], cells[c].length);
+    for (const c of ONE_LINE) natural[c] = Math.max(natural[c], columnsOf(cells[c]));
   }
-  const cellsOf = (columns: TerminalColumn[]) =>
-    columns.map((column) => ({ column, width: natural[column] }));
-  const widthOf = (columns: TerminalColumn[], gap: number) =>
-    columns.reduce((sum, c) => sum + natural[c], 0) + gap * (columns.length - 1);
 
-  const oneLine = widthOf(ONE_LINE, 2);
+  const oneLine =
+    ONE_LINE.reduce((sum, c) => sum + natural[c], 0) + 2 * (ONE_LINE.length - 1);
   const limit = available ?? oneLine;
   const excess = Math.max(0, oneLine - limit);
   if (excess === 0 || natural.location - excess >= MIN_LOCATION) {
     natural.location -= excess;
     return {
-      lines: [cellsOf(ONE_LINE)],
+      lines: [
+        ONE_LINE.map((column) => ({
+          column,
+          width: natural[column],
+          alignEnd: column === 'price',
+        })),
+      ],
       gap: 2,
       width: oneLine - excess,
       overflows: false,
     };
   }
 
-  const gap = widthOf(FIRST_LINE, 2) <= limit ? 2 : 1;
-  const width = Math.max(limit, widthOf(FIRST_LINE, gap));
-  // 价格吃掉第一行剩下的宽度，靠右对齐；位置吃掉第二行剩下的宽度，太长时截断
-  const first = cellsOf(FIRST_LINE);
-  first[3].width += width - widthOf(FIRST_LINE, gap);
-  const type = Math.min(natural.type, Math.floor(width / 2));
+  // 两行共用同一组列边，上下对得齐：
+  //   inv    status   ed          price
+  //   location…       year         type
+  // 位置最长，占编号加状态两列的宽度；年份和版数都短，叠在一起；类型在价格下面，一样靠右。
+  const a = natural.inv;
+  let b = natural.status;
+  const tail = Math.max(natural.price, natural.type);
+  // 5 = 年份是「2014–2015」这种区间、又没有空位时，至少看得清开头那一年（2014…）
+  const edition = Math.max(natural.edition, Math.min(natural.year, 5));
+  const gap =
+    a + b + Math.max(edition, natural.year) + tail + 2 * 3 <= limit ? 2 : 1;
+  // 一件作品的年份写得长，不能让所有行的类型跟着被截断：类型放得下之后还有空位才加宽
+  const room = limit - a - b - tail - gap * 3;
+  const c = Math.max(edition, Math.min(natural.year, room));
+  // 屏幕宽一些时，多出来的先给位置，直到最长的也不用截断；再多才留在价格左边
+  const spare = limit - a - b - c - tail - gap * 3;
+  b += Math.max(0, Math.min(spare, natural.location - a - gap - b));
+  // 价格一定放得下；还差几个字符（360px 的手机）就截断类型
+  const width = Math.max(limit, a + b + c + natural.price + gap * 3);
+  const d = width - a - b - c - gap * 3;
   return {
     lines: [
-      first,
       [
-        { column: 'year', width: natural.year },
-        { column: 'type', width: type },
-        { column: 'location', width: width - natural.year - type - gap * 2 },
+        { column: 'inv', width: a },
+        { column: 'status', width: b },
+        { column: 'edition', width: c },
+        { column: 'price', width: d, alignEnd: true },
+      ],
+      [
+        { column: 'location', width: a + gap + b },
+        { column: 'year', width: c },
+        { column: 'type', width: d, alignEnd: true },
       ],
     ],
     gap,
@@ -436,21 +460,39 @@ export function layoutTerminal(
   };
 }
 
-/** 按排版把一条记录拼成文字：补空格对齐，价格靠右，超长的截断加 … */
-export function formatRecord(
+/** 一个值占几个等宽字符。汉字比西文宽（11px 比 6.6px），按字数算会挤出表格 */
+export function columnsOf(text: string): number {
+  return Math.ceil(estimateTextWidth(text, 1) / 0.6 - 1e-6);
+}
+
+/** 截到 `width` 个字符宽，超出的部分换成 … */
+export function fitColumns(text: string, width: number): string {
+  return columnsOf(text) <= width ? text : truncateToWidth(text, width * 0.6 + 1e-6, 1);
+}
+
+export interface FittedCell {
+  /** 截断并补好空格的文字 */
+  text: string;
+  width: number;
+  /** 含汉字：补整数个空格凑不齐列宽，要用固定宽度的盒子装 */
+  wide: boolean;
+}
+
+/** 按排版把一条记录排好：每行有哪些格子，格子里是补齐了空格的文字 */
+export function fitRecord(
   cells: Record<TerminalColumn, string>,
-  { lines, gap }: TerminalLayout
-): string {
-  return lines
-    .map((line) =>
-      line
-        .map(({ column, width }) => {
-          const value = cells[column];
-          const fitted =
-            value.length > width ? value.slice(0, Math.max(0, width - 1)) + '…' : value;
-          return column === 'price' ? fitted.padStart(width) : fitted.padEnd(width);
-        })
-        .join(' '.repeat(gap))
-    )
-    .join('\n');
+  { lines }: TerminalLayout
+): FittedCell[][] {
+  return lines.map((line) =>
+    line.map(({ column, width, alignEnd }) => {
+      const value = fitColumns(cells[column], width);
+      const used = columnsOf(value);
+      const pad = ' '.repeat(Math.max(0, width - used));
+      return {
+        text: alignEnd ? pad + value : value + pad,
+        width,
+        wide: used !== [...value].length,
+      };
+    })
+  );
 }

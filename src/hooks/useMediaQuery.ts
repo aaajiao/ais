@@ -28,7 +28,7 @@ export function useIsCompact(): boolean {
 }
 
 /**
- * 矮横屏（iPhone Duo 展开横放 867×594、普通 iPhone 横放）。
+ * 矮横屏（iPhone Duo 展开横放 867×594（全屏时约 951×669）、普通 iPhone 横放）。
  * 必须带 landscape：Duo 外屏竖放只有 678px 高，光看高度会误伤。
  * 条件与 index.css 的 `@custom-variant short` 保持一致。
  */

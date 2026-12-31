@@ -147,8 +147,8 @@ export default function Trash() {
 
   if (loading) {
     return (
-      <div className="p-6">
-        <h1 className="text-page-title mb-6 xl:mb-8">{t('title')}</h1>
+      <div className="p-4 lg:p-6">
+        <h1 className="text-page-title clock-title mb-6 xl:mb-8">{t('title')}</h1>
         <div className="space-y-4">
           {[1, 2, 3].map(i => (
             <div key={i} className="bg-card border border-border rounded-xl p-4">
@@ -168,8 +168,8 @@ export default function Trash() {
 
   if (error) {
     return (
-      <div className="p-6">
-        <h1 className="text-page-title mb-6 xl:mb-8">{t('title')}</h1>
+      <div className="p-4 lg:p-6">
+        <h1 className="text-page-title clock-title mb-6 xl:mb-8">{t('title')}</h1>
         <div className="bg-destructive/10 border border-destructive/20 rounded-xl p-4 text-destructive">
           {error}
         </div>
@@ -178,10 +178,10 @@ export default function Trash() {
   }
 
   return (
-    <div className="p-6 pb-[var(--spacing-nav-bottom)] lg:pb-6">
+    <div className="p-4 lg:p-6 pb-[var(--spacing-nav-bottom)] lg:pb-6">
       {/* 永久删除确认对话框 */}
       {showDeleteConfirm && (
-        <div className="modal-overlay fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 pb-[--spacing-modal-bottom]">
+        <div className="modal-overlay fixed inset-0 bg-black/50 flex items-center justify-center z-50 modal-pad">
           <div className="modal-content bg-card border border-border rounded-xl p-6 max-w-md w-full max-h-[85dvh] overflow-y-auto">
             <h3 className="text-lg font-semibold mb-2">{t('deleteDialog.title')}</h3>
             <p className="text-muted-foreground mb-4">
@@ -213,7 +213,7 @@ export default function Trash() {
         </div>
       )}
 
-      <h1 className="text-page-title mb-6 xl:mb-8">{t('title')}</h1>
+      <h1 className="text-page-title clock-title mb-6 xl:mb-8">{t('title')}</h1>
 
       {artworks.length === 0 ? (
         <div className="bg-card border border-border rounded-xl p-8 text-center text-muted-foreground">
@@ -228,9 +228,9 @@ export default function Trash() {
               key={artwork.id}
               className="bg-card border border-border rounded-xl p-4"
             >
-              <div className="flex gap-4">
+              <div className="flex gap-3 sm:gap-4">
                 {/* 缩略图 */}
-                <div className="w-20 h-20 bg-muted rounded-lg overflow-hidden flex-shrink-0 opacity-60">
+                <div className="w-14 h-14 sm:w-20 sm:h-20 bg-muted rounded-lg overflow-hidden flex-shrink-0 opacity-60">
                   {artwork.thumbnail_url ? (
                     <img
                       src={artwork.thumbnail_url}
@@ -246,7 +246,7 @@ export default function Trash() {
 
                 {/* 作品信息 */}
                 <div className="flex-1 min-w-0">
-                  <h3 className="font-medium truncate text-muted-foreground">
+                  <h3 className="font-medium line-clamp-2 lg:line-clamp-1 wrap-anywhere text-muted-foreground">
                     {artwork.title_en}
                     {artwork.title_cn && (
                       <span className="ml-2">{artwork.title_cn}</span>
@@ -262,7 +262,7 @@ export default function Trash() {
                 </div>
 
                 {/* 操作按钮 */}
-                <div className="flex gap-2 items-start">
+                <div className="flex sm:gap-2 items-start -mt-2 -mr-2 sm:m-0">
                   <IconButton
                     variant="ghost"
                     size="sm"

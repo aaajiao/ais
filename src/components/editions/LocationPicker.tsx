@@ -37,6 +37,7 @@ export default function LocationPicker({
   refreshKey,
 }: LocationPickerProps) {
   const { t } = useTranslation('common');
+  const { t: tLocations } = useTranslation('locations');
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
@@ -51,7 +52,6 @@ export default function LocationPicker({
     isLoading,
     searchLocations,
     getLocationById,
-    typeLabels,
     refetch,
   } = useLocations();
 
@@ -198,7 +198,7 @@ export default function LocationPicker({
       {selectedLocation && !isOpen && (
         <div className="text-xs text-muted-foreground mt-1 flex items-center gap-1.5">
           <span className="text-muted-foreground">{TYPE_ICONS[selectedLocation.type]}</span>
-          <span>{typeLabels[selectedLocation.type]}</span>
+          <span>{tLocations(`types.${selectedLocation.type}`)}</span>
           {selectedLocation.city && (
             <>
               <span>·</span>
@@ -250,7 +250,7 @@ export default function LocationPicker({
                   )}
                 </div>
                 <div className="text-xs text-muted-foreground flex items-center gap-1">
-                  <span>{typeLabels[location.type]}</span>
+                  <span>{tLocations(`types.${location.type}`)}</span>
                   {location.city && (
                     <>
                       <span>·</span>

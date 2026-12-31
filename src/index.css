@@ -2,10 +2,34 @@
 @import "tw-animate-css";
 /* ---break---*/
 @custom-variant dark (&:is(.dark *));
-/* 矮横屏：iPhone Duo 展开横放（867×594）、普通 iPhone 横放。
+/* 矮横屏：iPhone Duo 展开横放（867×594，全屏时约 951×669）、普通 iPhone 横放。
    必须限定 landscape —— Duo 外屏竖放只有 678px 高，光看高度会误伤。
    条件与 src/hooks/useMediaQuery.ts 的 useIsShort 保持一致。 */
 @custom-variant short (@media (max-width: 1023.98px) and (max-height: 700px) and (orientation: landscape));
+
+/* ===== 让开 iPhone Duo 全屏时浮在角上的时间块（变量见 html.duo-fullscreen 的 --clock-*，其他设备全是 0）===== */
+/* 贴着屏幕顶的一整行：顶栏、吸顶的选项卡 */
+@utility clock-row {
+  padding-left: max(1rem, var(--clock-left));
+  padding-right: max(1rem, var(--clock-row-right));
+}
+/* 页面开头的标题区（在顶栏下面、外层已有 1rem 内边距）。至少留到时间块的下沿，后面的内容就能用整宽 */
+@utility clock-title {
+  padding-left: max(0px, calc(var(--clock-left) - 1rem));
+  padding-right: max(0px, calc(var(--clock-right) - 1rem));
+  min-height: max(0px, calc(var(--clock-bottom) - var(--spacing-header-mobile) - 2.5rem));
+}
+/* 可视化每个视图的标题行：上面还有 45px 的选项卡 */
+@utility clock-view {
+  padding-left: max(0px, calc(var(--clock-left) - 1rem));
+  padding-right: max(0px, calc(var(--clock-right) - 1rem));
+  min-height: max(0px, calc(var(--clock-bottom) - var(--spacing-header-mobile) - 45px - 1.25rem));
+}
+/* 对话框的遮罩：四周 1rem，再让开时间块和 Home 条 */
+@utility modal-pad {
+  padding: calc(1rem + env(safe-area-inset-top, 0px)) calc(1rem + env(safe-area-inset-right, 0px))
+    calc(1rem + env(safe-area-inset-bottom, 0px)) calc(1rem + env(safe-area-inset-left, 0px));
+}
 
 /* 手机上往下滑、底部导航收起时。属性由 useAutoHideNav 写在 Layout 根节点上 */
 @custom-variant nav-hidden {
@@ -94,9 +118,30 @@
 
   /* ===== iOS Safe Area ===== */
   --safe-area-top: env(safe-area-inset-top, 0px);
-  --safe-area-right: env(safe-area-inset-right, 0px);
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
   --safe-area-left: env(safe-area-inset-left, 0px);
+  --safe-area-right: env(safe-area-inset-right, 0px);
+
+  /* iPhone Duo 全屏时才有值，见下面的 html.duo-fullscreen */
+  --clock-left: 0px;
+  --clock-right: 0px;
+  --clock-bottom: 0px;
+  --clock-row-right: 0px;
+}
+
+/* ===== iPhone Duo 全屏：系统的时间和电量浮在页面角上 ===== */
+/* 这个类由 public/duo-fullscreen.js 加，只有 Duo 有 */
+html.duo-fullscreen {
+  /* 侧边的 inset 只是角上那个竖的时间块（宽 54、到 166px 为止，真机量的），不是一整条。
+     内容铺满整宽，只有开头这一段让开它 */
+  --safe-area-left: 0px;
+  --safe-area-right: 0px;
+  --clock-left: env(safe-area-inset-left, 0px);
+  --clock-right: env(safe-area-inset-right, 0px);
+  --clock-bottom: min(calc((var(--clock-right) + var(--clock-left)) * 3), 10.5rem);
+  /* 最顶上那一行（顶栏、吸顶的选项卡）右边要让开的宽度。展开竖放时时间块横过来，
+     在右上角，左边缘离屏幕右边 127px */
+  --clock-row-right: calc(var(--clock-right) + min(calc(var(--safe-area-top) * 2), 8.5rem));
 }
 
 /* ===== 深色模式 - 护眼深灰 ===== */
@@ -170,7 +215,32 @@
 html, body {
   margin: 0;
   min-width: 320px;
-  height: 100%;
+  height: var(--root-height, 100%);
+}
+
+/* 主屏幕 app 用透明状态栏时，iOS 一开始给的视口会短一个状态栏的高度（Duo 展开竖放短 82px），
+   屏幕最下面空出一条。根元素写 100vh，系统会把视口补到整块屏，h-dvh 和 fixed 元素跟着变长
+   （真机：869 → 951）。只能写在根元素上：直接把里面的元素写成 100lvh，超出视口的部分画不出来。
+   只给 Duo：普通 iPhone 用默认状态栏，那里的 100vh 比页面高一截（WebKit bug 316008） */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html.duo-fullscreen {
+    --root-height: 100vh;
+  }
+}
+
+/* 展开竖放：选项卡停在时间块下沿，比屏幕顶低一截。顶栏往上滚时里面的字多走这一截，
+   不会在选项卡上面露出半行 */
+@supports (animation-timeline: scroll()) {
+  html.duo-fullscreen [data-app-bar] > * {
+    animation: app-bar-out linear both;
+    animation-timeline: scroll(nearest);
+    animation-range: 0 calc(var(--spacing-header-mobile) - var(--spacing-sticky-top));
+  }
+}
+@keyframes app-bar-out {
+  to {
+    transform: translateY(calc(-1 * var(--spacing-sticky-top)));
+  }
 }
 
 /* 默认：主应用使用 Layout 管理滚动 */
@@ -353,8 +423,11 @@ h1, h2, h3, .font-display {
   --spacing-nav-bottom: calc(var(--spacing-nav-height) + var(--spacing-nav-inset));
   /* 页面底部内边距（导航栏 + 操作栏 + 安全边距） */
   --spacing-page-bottom: calc(var(--spacing-nav-bottom) + 5rem);
-  /* 移动端头部高度（顶部工具栏），<header> 直接用它做高度 */
-  --spacing-header-mobile: 4.0625rem;
+  /* 移动端头部高度（顶部工具栏），<header> 直接用它做高度。
+     展开竖放全屏时和系统的时间块同一行，至少跟它一样高 */
+  --spacing-header-mobile: max(4.0625rem, env(safe-area-inset-top, 0px));
+  /* 吸顶的一行（45px 高）离屏幕顶的距离：全屏时贴着时间块的下沿，不挡字 */
+  --spacing-sticky-top: max(0px, calc(env(safe-area-inset-top, 0px) - 45px));
   /* 桌面端全屏列表需要减去的高度：头部导航 ≈ 73px */
   --spacing-chrome-desktop: 4.5625rem;
 
@@ -423,8 +496,6 @@ h1, h2, h3, .font-display {
   --spacing-safe-bottom: calc(5rem + var(--safe-area-bottom));
   /* 纯 safe area：用于底部导航栏 pb */
   --spacing-safe-inset: max(0.5rem, var(--safe-area-bottom));
-  /* 模态框遮罩底部内边距：1rem + safe area */
-  --spacing-modal-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
 }
 
 /* ===== 矮横屏：头部和底部导航各压一档 ===== */
@@ -434,7 +505,7 @@ h1, h2, h3, .font-display {
     /* 导航：border 1 + min-h-11 44 = 45px */
     --spacing-nav-height: 2.8125rem;
     --spacing-nav-inset: env(safe-area-inset-bottom, 0px);
-    --spacing-header-mobile: 2.8125rem;
+    --spacing-header-mobile: max(2.8125rem, env(safe-area-inset-top, 0px));
   }
 }
 
@@ -465,6 +536,18 @@ h1, h2, h3, .font-display {
   }
   body {
     @apply bg-background text-foreground;
+  }
+  /* 手指长按按钮、选项卡、导航时不选中文字，也不弹链接预览。
+     Terminal 的行是 span，不在内：编号要能长按复制 */
+  @media (pointer: coarse) {
+    button,
+    [role='tab'],
+    nav a,
+    [data-app-bar] {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
   }
 }
 

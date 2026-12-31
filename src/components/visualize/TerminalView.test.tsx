@@ -238,6 +238,31 @@ describe('TerminalView a11y & responsive', () => {
     vi.restoreAllMocks();
   });
 
+  it('占满宽度时把零头摊进字距；横线不加字距，按宽度裁而不是数字符', () => {
+    mockViewport({ compact: true });
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element
+    ) {
+      // 一个字符 6.6px；外框 333px = 50 个字符，还剩 3px
+      const width = this.tagName === 'SPAN' ? 660 : 333;
+      return { width, height: 20, x: 0, y: 0, left: 0, top: 0, right: width, bottom: 20 } as DOMRect;
+    });
+    const { container } = renderTerminal();
+    fireEvent.click(screen.getByRole('button', { name: '按状态' }));
+    const pre = container.querySelector('pre')!;
+    expect(parseFloat(pre.style.letterSpacing)).toBeCloseTo(3 / 50, 5);
+    const rules = [...pre.querySelectorAll('span[aria-hidden="true"]')].filter((el) =>
+      /^─{10,}$/.test(el.textContent!)
+    );
+    // 列名下面、表尾各一条，两个分组标题各一条
+    expect(rules).toHaveLength(4);
+    for (const rule of rules) {
+      expect(rule.className).toContain('overflow-hidden');
+      expect(rule.className).toContain('tracking-normal');
+    }
+    vi.restoreAllMocks();
+  });
+
   it('row.id 为空时不渲染为 button（防御）', () => {
     const brokenEdition: VizEdition = {
       ...fakeEditions[0],

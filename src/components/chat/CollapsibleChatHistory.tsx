@@ -103,7 +103,7 @@ export default function CollapsibleChatHistory({
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* 工具栏 */}
-      <div className="px-4 py-2 border-b border-border flex items-center justify-between text-xs flex-shrink-0">
+      <div className="pl-[max(1rem,var(--clock-left))] pr-[max(1rem,var(--clock-right))] py-2 border-b border-border flex items-center justify-between text-xs flex-shrink-0">
         <span className="text-muted-foreground">
           {t('chatHistory.dateCount', { dates: messageGroups.length, messages: messages.length })}
         </span>
@@ -128,6 +128,8 @@ export default function CollapsibleChatHistory({
 
       {/* 虚拟滚动容器 */}
       <div ref={parentRef} className="flex-1 overflow-y-auto">
+        {/* iPhone Duo 全屏：第一条消息从系统时间块下面开始，往上滑就让出来 */}
+        <div aria-hidden="true" className="h-[max(0px,calc(var(--clock-bottom)-5.25rem))]" />
         <div
           style={{
             height: `${virtualizer.getTotalSize()}px`,

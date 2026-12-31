@@ -46,7 +46,7 @@ import { Button } from '@/components/ui/button';
 
 // 骨架屏组件（静态提升）
 const LoadingSkeleton = (
-  <div className="p-6">
+  <div className="p-4 lg:p-6">
     <div className="h-8 w-32 bg-muted rounded mb-6 animate-pulse" />
     <div className="flex gap-2 mb-6">
       {[1, 2, 3, 4].map((i) => (
@@ -277,8 +277,8 @@ export default function Artworks() {
   // 手上有缓存就照常显示，这次没刷新成功不挡着看
   if (error && items.length === 0) {
     return (
-      <div className="p-6">
-        <h1 className="text-page-title mb-6 xl:mb-8">{t('title')}</h1>
+      <div className="p-4 lg:p-6">
+        <h1 className="text-page-title clock-title mb-6 xl:mb-8">{t('title')}</h1>
         <div className="bg-destructive/10 border border-destructive/20 rounded-xl p-4 text-destructive">
           {error.message}
         </div>
@@ -287,7 +287,7 @@ export default function Artworks() {
   }
 
   return (
-    <div className="p-6 flex flex-col lg:h-[calc(100dvh-var(--spacing-chrome-desktop))]">
+    <div className="p-4 lg:p-6 flex flex-col lg:h-[calc(100dvh-var(--spacing-chrome-desktop))]">
       {/* 导出对话框 */}
       <ExportDialog
         isOpen={showExportDialog}
@@ -298,7 +298,7 @@ export default function Artworks() {
 
       {/* 删除确认对话框 */}
       {showDeleteConfirm && (
-        <div className="modal-overlay fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 pb-[--spacing-modal-bottom]">
+        <div className="modal-overlay fixed inset-0 bg-black/50 flex items-center justify-center z-50 modal-pad">
           <div className="modal-content bg-card border border-border rounded-xl p-6 max-w-md w-full max-h-[85dvh] overflow-y-auto">
             <h3 className="text-lg font-semibold mb-2">{t('deleteDialog.title')}</h3>
             <p className="text-muted-foreground mb-2">
@@ -336,7 +336,7 @@ export default function Artworks() {
 
       {/* 添加作品对话框 */}
       {showAddDialog && (
-        <div className="modal-overlay fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 pb-[--spacing-modal-bottom]">
+        <div className="modal-overlay fixed inset-0 bg-black/50 flex items-center justify-center z-50 modal-pad">
           <div className="modal-content bg-card border border-border rounded-xl p-6 max-w-2xl w-full max-h-[85dvh] overflow-y-auto">
             <h3 className="text-lg font-semibold mb-4">{t('addArtwork')}</h3>
             {createError && (
@@ -360,8 +360,9 @@ export default function Artworks() {
         className={cn(
           'flex items-center justify-between mb-6',
           // 手机上整页一起滚，批量操作的按钮要留在手边
-          selectMode &&
-            'max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:-mx-6 max-lg:px-6 max-lg:-mt-3 max-lg:mb-3 max-lg:py-3 max-lg:bg-background'
+          selectMode
+            ? 'max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:-mx-4 max-lg:clock-row max-lg:-mt-3 max-lg:mb-[max(0.75rem,calc(var(--clock-bottom)-var(--spacing-header-mobile)-4rem))] max-lg:py-3 max-lg:bg-background'
+            : 'clock-title'
         )}
       >
         {/* 窄屏放不下标题加四个按钮，标题会被挤成竖排 */}

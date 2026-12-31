@@ -187,7 +187,7 @@ export default function CatalogDialog({
   const allSelected = selectedIds.size === items.length && items.length > 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 pb-[--spacing-modal-bottom]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 modal-pad">
       <div className="bg-card border border-border rounded-xl w-full max-w-lg shadow-xl max-h-[85dvh] flex flex-col">
         {/* 头部 */}
         <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0">

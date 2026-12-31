@@ -249,15 +249,6 @@ export function useLocations() {
     return grouped;
   }, [locations]);
 
-  // 位置类型显示名称
-  const typeLabels: Record<LocationType, string> = {
-    studio: '工作室',
-    gallery: '画廊',
-    museum: '美术馆',
-    private_collection: '私人收藏',
-    other: '其他',
-  };
-
   // 检查位置是否被版本引用
   const checkLocationUsage = useCallback(async (
     locationId: string
@@ -300,7 +291,6 @@ export function useLocations() {
   return {
     locations,
     locationsByType,
-    typeLabels,
     isLoading,
     error,
     searchLocations,
