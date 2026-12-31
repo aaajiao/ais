@@ -1,4 +1,4 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { createClient, SupabaseClient, type Session } from '@supabase/supabase-js';
 import type { Database } from './database.types';
 
 // 导出类型化的 Supabase 客户端类型
@@ -17,6 +17,17 @@ if (!supabaseUrl || !supabaseAnonKey) {
   console.warn('Supabase URL 或 Anon Key 未配置，请检查 .env.local 文件');
 }
 
+// 会话在 localStorage 里的键。值与 supabase-js 的默认规则相同（改了会让所有人掉线），
+// 显式写出来是为了让 readStoredSession 和 SDK 永远读写同一个键。
+function getAuthStorageKey(url: string | undefined): string | undefined {
+  try {
+    return url ? `sb-${new URL(url).hostname.split('.')[0]}-auth-token` : undefined;
+  } catch {
+    return undefined;
+  }
+}
+const authStorageKey = getAuthStorageKey(supabaseUrl);
+
 // 创建 Supabase 客户端
 export const supabase = createClient<Database>(
   supabaseUrl || '',
@@ -26,9 +37,28 @@ export const supabase = createClient<Database>(
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: true,
+      ...(authStorageKey ? { storageKey: authStorageKey } : {}),
     },
   }
 );
+
+/**
+ * 直接读本机存着的会话，不联网、不刷新 token。
+ *
+ * 只用来在断网时认出"上次登录的是谁"，好打开已缓存的数据；token 可能已过期，
+ * 不能当作有效凭证。登出 / refresh token 失效时 SDK 会删掉它，这里就读不到。
+ */
+export function readStoredSession(): Session | null {
+  if (!authStorageKey) return null;
+  try {
+    const raw = window.localStorage.getItem(authStorageKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<Session> | null;
+    return parsed?.user?.id && parsed.refresh_token ? (parsed as Session) : null;
+  } catch {
+    return null;
+  }
+}
 
 // 辅助函数：获取当前认证用户 ID
 export async function getCurrentUserId(): Promise<string> {

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { Loader2, RefreshCw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
 import { useVisualizationData } from '@/hooks/queries/useVisualizationData';
 import { useVisualizationSelection } from '@/hooks/useVisualizationSelection';
 import StrataView from '@/components/visualize/StrataView';
@@ -20,7 +21,7 @@ function isValidView(v: string | null): v is ViewKey {
 }
 
 export default function Visualize() {
-  const { t } = useTranslation('visualize');
+  const { t, i18n } = useTranslation('visualize');
   useDocumentTitle(t('nav:visualize'));
   const [searchParams, setSearchParams] = useSearchParams();
   const viewParam = searchParams.get('view');
@@ -71,10 +72,11 @@ export default function Visualize() {
   );
 
   return (
-    <div className="px-4 lg:px-8 py-6 space-y-6">
-      <header className="space-y-2">
+    <div className="px-4 lg:px-8 py-3 lg:py-6 space-y-3 lg:space-y-6">
+      {/* 移动端：导航栏已经写着当前页，标题和副标题只留给屏幕阅读器，把高度让给图 */}
+      <header className={selectedArtworkTitle ? 'space-y-2' : 'sr-only lg:not-sr-only lg:space-y-2'}>
         <div className="flex flex-wrap items-baseline gap-3">
-          <h1 className="text-2xl font-bold tracking-tight">{t('title')}</h1>
+          <h1 className="sr-only lg:not-sr-only text-2xl font-bold tracking-tight">{t('title')}</h1>
           {/* M3a: selection chip —— 显示当前跨视图选中的作品，× 清除 */}
           {selectedArtworkId && selectedArtworkTitle && (
             <span
@@ -91,19 +93,20 @@ export default function Visualize() {
                 type="button"
                 onClick={() => setSelection(null)}
                 aria-label={t('selection.clear')}
-                className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                className="-my-3 -mr-2 p-4 lg:m-0 lg:p-0 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
               >
                 <X className="w-3 h-3" />
               </button>
             </span>
           )}
         </div>
-        <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
+        <p className="hidden lg:block text-sm text-muted-foreground">{t('subtitle')}</p>
       </header>
 
-      {/* Tab bar */}
-      <nav className="flex items-center justify-between border-b border-border gap-2">
-        <div className="flex overflow-x-auto -mx-1 px-1 scrollbar-none">
+      {/* Tab bar —— 移动端吸顶：终端视图有几千像素长，切视图不该先滚回顶部。
+          -mx-4 px-4 让底色铺满整宽，内容从下面滚过时不露边 */}
+      <nav className="flex items-center justify-between border-b border-border gap-2 max-lg:sticky max-lg:top-0 max-lg:z-20 max-lg:-mx-4 max-lg:px-4 max-lg:-mt-3 bg-background">
+        <div className="flex flex-1 lg:flex-none overflow-x-auto -mx-1 px-1 scrollbar-none">
           {tabs.map((tab) => {
             const selected = activeView === tab.key;
             return (
@@ -111,7 +114,7 @@ export default function Visualize() {
                 key={tab.key}
                 type="button"
                 onClick={() => setView(tab.key)}
-                className={`px-2 lg:px-4 py-2.5 text-[11px] lg:text-sm uppercase tracking-normal lg:tracking-wider whitespace-nowrap transition-colors border-b-2 -mb-px ${
+                className={`flex-1 lg:flex-none min-h-11 lg:min-h-0 px-2 lg:px-4 lg:py-2.5 text-xs lg:text-sm uppercase tracking-normal lg:tracking-wider whitespace-nowrap transition-colors border-b-2 -mb-px ${
                   selected
                     ? 'border-foreground text-foreground font-medium'
                     : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -124,16 +127,28 @@ export default function Visualize() {
             );
           })}
         </div>
-        <Button
+        <IconButton
           variant="ghost"
-          size="small"
+          label={t('refresh')}
           onClick={() => refetch()}
           disabled={isFetching}
-          className="text-xs uppercase tracking-wider"
+          className="max-lg:-mr-3 shrink-0 md:size-11 lg:size-10"
         >
           <RefreshCw className={isFetching ? 'animate-spin' : ''} />
-        </Button>
+        </IconButton>
       </nav>
+
+      {/* 手上有数据但这次没刷新成功：图照常看，只用一行说明数据是什么时候的 */}
+      {isError && data && (
+        <p role="status" className="text-xs font-mono text-muted-foreground">
+          {t('stale', {
+            time: new Date(data.fetchedAt).toLocaleString(i18n.language, {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+            }),
+          })}
+        </p>
+      )}
 
       {isLoading && (
         <div className="flex items-center justify-center py-24 text-muted-foreground gap-2">
@@ -142,7 +157,7 @@ export default function Visualize() {
         </div>
       )}
 
-      {isError && (
+      {isError && !data && (
         <div className="py-12 text-center space-y-3">
           <p className="text-sm text-destructive">
             {t('error')}: {(error as Error)?.message ?? 'unknown'}
@@ -191,6 +206,7 @@ export default function Visualize() {
             )}
             {activeView === 'diaspora' && (
               <DiasporaView
+                artworks={data.artworks}
                 editions={data.editions}
                 locations={data.locations}
                 history={data.history}

@@ -20,7 +20,7 @@ export interface UseTimelineScrubberOptions<T> {
   durationMs?: number;
   /** 外部 toggle play 信号，由 view 控制（让 view 决定 URL pollution 时机） */
   playing: boolean;
-  /** play 自然结束 / 强制中止时回调；view 用来回写最后一帧到 URL + 翻 playing=false */
+  /** 播到最后一个值时回调一次。view 用来翻 playing=false 并把终点写进 URL */
   onPlayComplete?: () => void;
 }
 
@@ -29,7 +29,7 @@ export interface UseTimelineScrubberResult {
   currentIdx: number;
   /** values.length > 1 才"启用" —— 单点时 ribbon 不渲染 */
   enabled: boolean;
-  /** 给 input.onChange 用：根据 string 索引取出对应 value 并触发 onChange */
+  /** 按 index 取出对应 value 并触发 onChange，越界忽略 */
   setIdx: (idx: number) => void;
 }
 
@@ -70,6 +70,8 @@ export function useTimelineScrubber<T>(
 
     startTsRef.current = null;
     startIdxRef.current = currentIdx >= len - 1 ? 0 : currentIdx;
+    // 这个 effect 只在 playing 翻转时跑，闭包里的 current 是开播那一刻的，要自己记进度
+    let shownIdx = currentIdx;
 
     const tick = (ts: number) => {
       if (startTsRef.current === null) startTsRef.current = ts;
@@ -79,7 +81,8 @@ export function useTimelineScrubber<T>(
       const span = len - 1 - fromIdx;
       const nextIdx =
         span <= 0 ? len - 1 : Math.min(len - 1, fromIdx + Math.floor(progress * span));
-      if (nextIdx !== values.indexOf(current)) {
+      if (nextIdx !== shownIdx) {
+        shownIdx = nextIdx;
         onChange(values[nextIdx]);
       }
       if (progress >= 1) {

@@ -306,3 +306,151 @@ export function computeStats(
     marketsLine,
   };
 }
+
+// ──────────────────────────────────────────────
+// 排版：等宽字符网格
+// ──────────────────────────────────────────────
+
+export type TerminalColumn =
+  | 'year'
+  | 'type'
+  | 'inv'
+  | 'edition'
+  | 'status'
+  | 'location'
+  | 'price';
+
+/**
+ * 可见的列名。两种语言都用英文：数据本身（in_studio、AAJ-…）就是英文，而一个汉字
+ * 不等于两个等宽字符，中文列名会让后面每一列都对不齐。读屏用的列名仍走 i18n。
+ */
+export const TERMINAL_HEADER: Record<TerminalColumn, string> = {
+  year: 'year',
+  type: 'type',
+  inv: 'inv',
+  edition: 'ed',
+  status: 'status',
+  location: 'location',
+  price: 'price',
+};
+
+const MISSING = '─';
+
+/** 一行里各列要显示的文字；缺失的显示 ─，不藏 */
+export function rowCells(row: TerminalRow): Record<TerminalColumn, string> {
+  return {
+    year: row.year || MISSING,
+    type: row.type || MISSING,
+    inv: row.inventoryNumber || MISSING,
+    edition: row.editionLabel || MISSING,
+    status: row.status || MISSING,
+    location: row.locationName || MISSING,
+    price: row.priceLabel || MISSING,
+  };
+}
+
+export interface TerminalCell {
+  column: TerminalColumn;
+  width: number;
+}
+
+export interface TerminalLayout {
+  /** 每条记录占几行，每行有哪些列 */
+  lines: TerminalCell[][];
+  /** 列间空几个字符 */
+  gap: number;
+  /** 整张表宽几个字符 */
+  width: number;
+  /** 连两行都放不下，要横向滚动 */
+  overflows: boolean;
+}
+
+const ONE_LINE: TerminalColumn[] = [
+  'year',
+  'type',
+  'inv',
+  'edition',
+  'status',
+  'location',
+  'price',
+];
+/** 一行时位置列最窄能压到几个字符；再窄就拆成两行 */
+const MIN_LOCATION = 30;
+/** 窄屏第一行放认得出是哪件、在什么状态的信息 */
+const FIRST_LINE: TerminalColumn[] = ['inv', 'edition', 'status', 'price'];
+
+/**
+ * 决定一条记录排成一行还是两行。列宽取实际最长的值；差一点放不下时先压缩位置列。
+ *
+ * `available` = 容器放得下几个字符；null = 还没量到，按一行排。
+ * 7 列一行放不下时拆成两行，而不是横向滚动：滚动条在手机上看不见，外屏上会以为
+ * 只有前 4 列。
+ */
+export function layoutTerminal(
+  rows: TerminalRow[],
+  available: number | null
+): TerminalLayout {
+  const natural = Object.fromEntries(
+    ONE_LINE.map((c) => [c, TERMINAL_HEADER[c].length])
+  ) as Record<TerminalColumn, number>;
+  for (const row of rows) {
+    const cells = rowCells(row);
+    for (const c of ONE_LINE) natural[c] = Math.max(natural[c], cells[c].length);
+  }
+  const cellsOf = (columns: TerminalColumn[]) =>
+    columns.map((column) => ({ column, width: natural[column] }));
+  const widthOf = (columns: TerminalColumn[], gap: number) =>
+    columns.reduce((sum, c) => sum + natural[c], 0) + gap * (columns.length - 1);
+
+  const oneLine = widthOf(ONE_LINE, 2);
+  const limit = available ?? oneLine;
+  const excess = Math.max(0, oneLine - limit);
+  if (excess === 0 || natural.location - excess >= MIN_LOCATION) {
+    natural.location -= excess;
+    return {
+      lines: [cellsOf(ONE_LINE)],
+      gap: 2,
+      width: oneLine - excess,
+      overflows: false,
+    };
+  }
+
+  const gap = widthOf(FIRST_LINE, 2) <= limit ? 2 : 1;
+  const width = Math.max(limit, widthOf(FIRST_LINE, gap));
+  // 价格吃掉第一行剩下的宽度，靠右对齐；位置吃掉第二行剩下的宽度，太长时截断
+  const first = cellsOf(FIRST_LINE);
+  first[3].width += width - widthOf(FIRST_LINE, gap);
+  const type = Math.min(natural.type, Math.floor(width / 2));
+  return {
+    lines: [
+      first,
+      [
+        { column: 'year', width: natural.year },
+        { column: 'type', width: type },
+        { column: 'location', width: width - natural.year - type - gap * 2 },
+      ],
+    ],
+    gap,
+    width,
+    overflows: width > limit,
+  };
+}
+
+/** 按排版把一条记录拼成文字：补空格对齐，价格靠右，超长的截断加 … */
+export function formatRecord(
+  cells: Record<TerminalColumn, string>,
+  { lines, gap }: TerminalLayout
+): string {
+  return lines
+    .map((line) =>
+      line
+        .map(({ column, width }) => {
+          const value = cells[column];
+          const fitted =
+            value.length > width ? value.slice(0, Math.max(0, width - 1)) + '…' : value;
+          return column === 'price' ? fitted.padStart(width) : fitted.padEnd(width);
+        })
+        .join(' '.repeat(gap))
+    )
+    .join('\n');
+}

@@ -12,11 +12,9 @@ function renderRibbon(
     onDateChange: vi.fn(),
     xOffset: 16,
     axisWidth: 500,
-    playBtnX: 520,
     yTop: 8,
     ribbonH: 44,
     playing: false,
-    onPlayToggle: vi.fn(),
     ...overrides,
   };
   const r = renderWithClient(
@@ -267,11 +265,9 @@ describe('MarketsTimelineRibbon', () => {
           onDateChange={onDateChange}
           xOffset={16}
           axisWidth={500}
-          playBtnX={520}
           yTop={8}
           ribbonH={44}
           playing={false}
-          onPlayToggle={vi.fn()}
         />
       </svg>
     );
@@ -307,13 +303,6 @@ describe('MarketsTimelineRibbon', () => {
     expect(overlay?.getAttribute('pointer-events')).toBe('all');
     expect(overlay?.getAttribute('fill')).toBe('transparent');
     expect(overlay?.style.cursor).toBe('pointer');
-  });
-
-  it('Play 按钮触发 onPlayToggle', () => {
-    const onPlayToggle = vi.fn();
-    renderRibbon({ onPlayToggle });
-    fireEvent.click(screen.getByRole('button'));
-    expect(onPlayToggle).toHaveBeenCalledTimes(1);
   });
 
   it('tick label 稀疏（含首尾 + 中间均匀采样，bin 多时不全部标）', () => {

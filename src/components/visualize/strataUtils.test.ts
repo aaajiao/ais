@@ -7,7 +7,7 @@ import {
   stackPositionFor,
   filterArtworksByYearCutoff,
   getArtworkOwnershipState,
-  getUnknownYearArtworks,
+  layoutStrata,
   buildLaneStats,
   OWNERSHIP_STATUS_MAP,
   type ArtworkOwnershipState,
@@ -496,59 +496,6 @@ describe('getArtworkOwnershipState', () => {
   });
 });
 
-// ─── M2: getUnknownYearArtworks ─────────────────────────────────────────────
-
-describe('getUnknownYearArtworks', () => {
-  function makeArtworkLocal(overrides: Partial<VizArtwork>): VizArtwork {
-    return {
-      id: 'a',
-      title_en: 'untitled',
-      title_cn: null,
-      year: null,
-      type: null,
-      thumbnail_url: null,
-      edition_total: null,
-      ap_total: null,
-      is_unique: false,
-      created_at: '2024-01-01T00:00:00Z',
-      ...overrides,
-    };
-  }
-
-  it('过滤出 year 不可解析的作品', () => {
-    const arts = [
-      makeArtworkLocal({ id: 'a1', year: '2020' }),
-      makeArtworkLocal({ id: 'a2', year: null }),
-      makeArtworkLocal({ id: 'a3', year: 'unknown' }),
-      makeArtworkLocal({ id: 'a4', year: '' }),
-      makeArtworkLocal({ id: 'a5', year: '2018-2019' }),
-    ];
-    const result = getUnknownYearArtworks(arts);
-    const ids = result.map((a) => a.id).sort();
-    expect(ids).toEqual(['a2', 'a3', 'a4']);
-  });
-
-  it('全部有合法 year → 空数组', () => {
-    const result = getUnknownYearArtworks([
-      makeArtworkLocal({ id: 'a1', year: '2020' }),
-      makeArtworkLocal({ id: 'a2', year: 'circa 2010' }),
-    ]);
-    expect(result).toEqual([]);
-  });
-
-  it('全部 year 缺失 → 全部返回', () => {
-    const arts = [
-      makeArtworkLocal({ id: 'a1', year: null }),
-      makeArtworkLocal({ id: 'a2', year: 'unknown' }),
-    ];
-    expect(getUnknownYearArtworks(arts)).toHaveLength(2);
-  });
-
-  it('空输入 → 空数组', () => {
-    expect(getUnknownYearArtworks([])).toEqual([]);
-  });
-});
-
 // ─── M2: buildLaneStats（Y 轴 pin 信息面板） ────────────────────────────────
 
 describe('buildLaneStats', () => {
@@ -690,5 +637,51 @@ describe('buildLaneStats', () => {
       departed: 0,
       degenerate: 0,
     });
+  });
+});
+
+// ─── layoutStrata ───────────────────────────────────────────────────────────
+
+describe('layoutStrata', () => {
+  const lanes = [
+    { count: 57, maxCell: 14 },
+    { count: 3, maxCell: 1 },
+  ];
+  const layout = (width: number, isCompact = true) =>
+    layoutStrata({ width, isCompact, yearCount: 17, hasUnknownYear: true, lanes });
+
+  it('手机：画布就是容器宽度，1 单位 = 1px，18 列年份不出界', () => {
+    // Duo 外屏竖 / 普通手机 / Duo 内屏竖 / 内屏横
+    for (const width of [350, 361, 637, 835]) {
+      const l = layout(width);
+      expect(l.canvasW).toBe(width);
+      expect(l.axisX + l.colW * 18 + l.rightPad).toBeLessThanOrEqual(width);
+      expect(l.fontSize).toBeGreaterThanOrEqual(11);
+      expect(l.block).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it('窄屏把类型名放到带的上方，宽屏放左侧', () => {
+    expect(layout(350)).toMatchObject({ axisX: 8, nameRowH: 18 });
+    expect(layout(835).axisX).toBeGreaterThan(100);
+    expect(layout(835).nameRowH).toBe(0);
+  });
+
+  it('最挤的一格装得进自己的列和带里，带与带不重叠', () => {
+    for (const [width, compact] of [[350, true], [835, true], [0, false]] as const) {
+      const l = layout(width, compact);
+      const stack = stackPositionFor(14, l.block, l.gap, l.lanes[0].bandH);
+      const cols = Math.max(...stack.map((p) => p.col)) + 1;
+      expect(cols * (l.block + l.gap) - l.gap).toBeLessThanOrEqual(l.colW);
+      expect(l.lanes[1].top).toBeGreaterThanOrEqual(l.lanes[0].bandTop + l.lanes[0].bandH);
+    }
+  });
+
+  it('电脑：年份很多时画布变宽，不把列压没', () => {
+    const l = layoutStrata({
+      width: 0, isCompact: false, yearCount: 60, hasUnknownYear: false, lanes,
+    });
+    expect(l.colW).toBeGreaterThanOrEqual(14);
+    expect(l.canvasW).toBeGreaterThan(800);
   });
 });

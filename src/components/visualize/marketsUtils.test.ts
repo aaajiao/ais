@@ -7,6 +7,8 @@ import {
   filterSalesByDateCutoff,
   getSalesWithoutPrice,
   buildActivityHistogram,
+  spreadDots,
+  layoutMarkets,
 } from './marketsUtils';
 import type { VizEdition } from '@/hooks/queries/useVisualizationData';
 
@@ -320,5 +322,68 @@ describe('buildActivityHistogram', () => {
     const hist = buildActivityHistogram(dates)!;
     expect(hist.minISO).toBe('2020-01-15');
     expect(hist.maxISO).toBe('2024-05-01');
+  });
+});
+
+describe('spreadDots', () => {
+  const overlaps = (dots: { x: number; y: number; r: number }[]) =>
+    dots.flatMap((a, i) =>
+      dots.slice(i + 1).filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r)
+    ).length;
+  const dots = Array.from({ length: 12 }, (_, i) => ({
+    id: `ed-${i}`,
+    y: 100 + (i % 4) * 12,
+    r: 4 + (i % 3) * 3,
+  }));
+
+  it('放得下时互不重叠，也不出左右边界', () => {
+    const placed = spreadDots(dots, 10, 210);
+    expect(placed).toHaveLength(12);
+    expect(overlaps(placed)).toBe(0);
+    for (const d of placed) {
+      expect(d.x - d.r).toBeGreaterThanOrEqual(10);
+      expect(d.x + d.r).toBeLessThanOrEqual(210);
+    }
+  });
+
+  it('同一批数据每次位置相同，跟传入顺序无关', () => {
+    const xs = (list: typeof dots) =>
+      Object.fromEntries(spreadDots(list, 0, 200).map((d) => [d.id, d.x]));
+    expect(xs([...dots].reverse())).toEqual(xs(dots));
+  });
+
+  it('列窄到放不下时也都画出来', () => {
+    const placed = spreadDots(dots, 0, 20);
+    expect(placed).toHaveLength(12);
+    expect(placed.every((d) => Number.isFinite(d.x))).toBe(true);
+  });
+});
+
+describe('layoutMarkets', () => {
+  const base = { isShort: false, currencyCount: 4, hasRibbon: true, hasNoPrice: true };
+
+  it('手机：画布就是容器宽度，圆不会比列宽', () => {
+    for (const width of [350, 637, 835]) {
+      const l = layoutMarkets({ ...base, width, isCompact: true });
+      expect(l.canvasW).toBe(width);
+      expect(l.padX * 2 + l.colW * 4).toBeCloseTo(width);
+      expect(l.maxR * 2 + l.colPadX * 2).toBeLessThanOrEqual(l.colW);
+      expect(l.fontSize).toBeGreaterThanOrEqual(11);
+    }
+  });
+
+  it('矮横屏压低主图；没有时间轴 / 缺价时不留空', () => {
+    const compact = { ...base, width: 835, isCompact: true };
+    const tall = layoutMarkets(compact);
+    expect(layoutMarkets({ ...compact, isShort: true }).canvasH).toBeLessThan(tall.canvasH);
+    expect(layoutMarkets({ ...compact, hasRibbon: false }).panelTop).toBeLessThan(tall.panelTop);
+    expect(layoutMarkets({ ...compact, hasNoPrice: false }).canvasH).toBe(tall.panelEnd);
+  });
+
+  it('电脑：至少 800 宽，货币多时加宽', () => {
+    expect(layoutMarkets({ ...base, width: 0, isCompact: false }).canvasW).toBe(800);
+    expect(
+      layoutMarkets({ ...base, width: 0, isCompact: false, currencyCount: 9 }).colW
+    ).toBeGreaterThanOrEqual(120);
   });
 });

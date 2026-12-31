@@ -436,15 +436,16 @@ import { Trash2, Pencil, X } from 'lucide-react';
 **CSS 变量说明**（定义在 `src/index.css` 的 `@theme inline` 中）：
 | 变量 | 计算公式 | 说明 |
 |------|---------|------|
-| `--spacing-nav-height` | `3.5rem` (56px) | 底部导航栏内容高度 |
-| `--spacing-nav-bottom` | `nav-height + safe-area` | 导航栏总高度（含 safe-area） |
+| `--spacing-nav-height` | `4.0625rem` (65px)；矮横屏 45px | 底部导航栏内容高度（不含底部留白） |
+| `--spacing-nav-inset` | `max(0.5rem, safe-area)`；矮横屏只留 safe-area | 导航栏底部留白 |
+| `--spacing-nav-bottom` | `nav-height + nav-inset` | 导航栏总高度（含 safe-area） |
 | `--spacing-page-bottom` | `nav-bottom + 5rem` | 页面底部内边距 |
 
 **移动端布局层级**（从下到上）：
 | 层级 | 元素 | 高度 | z-index |
 |------|------|------|---------|
 | 1 | Safe Area (Home Indicator) | 0-34px | - |
-| 2 | 全局底部导航 | 56px | z-50 |
+| 2 | 全局底部导航 | 65px（矮横屏 45px） | z-50 |
 | 3 | 页面操作栏 | ~76px | z-40 |
 | 4 | 页面内容 | - | - |
 

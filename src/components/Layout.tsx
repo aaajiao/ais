@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuthContext } from '@/contexts/useAuthContext';
@@ -10,6 +10,7 @@ import { MessageSquare, Sun, Moon, Home, Package, MessageCircle, Settings, Eye }
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import ChatSidebar from './ChatSidebar';
 import { useProfile } from '@/hooks/queries/useProfile';
+import { useMainScrollRestoration } from '@/hooks/useMainScrollRestoration';
 
 // 页面宽度配置
 type PageWidthConfig = {
@@ -63,6 +64,8 @@ export default function Layout() {
   const { artistName } = useProfile();
   const location = useLocation();
   const [chatSidebarOpen, setChatSidebarOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  useMainScrollRestoration(mainRef);
 
   const handleSignOut = async () => {
     await signOut();
@@ -78,12 +81,12 @@ export default function Layout() {
   );
 
   return (
-    <div className="h-dvh bg-background flex flex-col overflow-hidden">
+    <div className="h-dvh bg-background flex flex-col overflow-hidden pl-[var(--safe-area-left)] pr-[var(--safe-area-right)]">
       {/* 网络状态指示器 */}
       <NetworkIndicator />
 
       {/* 移动端顶部工具栏 (iPhone + iPad 竖屏) */}
-      <header className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-border">
+      <header className="lg:hidden flex items-center justify-between px-4 h-[var(--spacing-header-mobile)] shrink-0 border-b border-border">
         <h1 className="text-lg font-bold tracking-tight">{t('appTitle', { artistName })}</h1>
         <div className="flex items-center gap-2">
           <LanguageSwitcher />
@@ -227,7 +230,7 @@ export default function Layout() {
       {/* 主内容区 + 侧边栏 */}
       <div className="flex-1 flex overflow-hidden">
         {/* 主内容区 */}
-        <main className="flex-1 overflow-y-auto overflow-x-hidden pb-[var(--spacing-nav-bottom)] lg:pb-0 relative">
+        <main ref={mainRef} className="flex-1 overflow-y-auto overflow-x-hidden pb-[var(--spacing-nav-bottom)] lg:pb-0 relative">
           <div className={`${pageWidthConfig.maxWidth} ${pageWidthConfig.centered ? 'mx-auto' : ''}`}>
             <Outlet />
           </div>
@@ -243,52 +246,52 @@ export default function Layout() {
       </div>
 
       {/* 移动端底部导航 (iPhone + iPad 竖屏) */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-card border-t border-border flex justify-around pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] z-50">
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-card border-t border-border flex justify-around pt-2 pb-[var(--spacing-nav-inset)] short:pt-0 pl-[var(--safe-area-left)] pr-[var(--safe-area-right)] z-50">
         <NavLink
           to="/"
           end
           className={({ isActive }) =>
-            `flex flex-col items-center py-2 px-4 min-w-[60px] ${isActive ? 'text-foreground' : 'text-muted-foreground'}`
+            `flex flex-col short:flex-row items-center short:gap-2 py-2 short:py-0 short:min-h-11 px-4 min-w-[60px] ${isActive ? 'text-foreground' : 'text-muted-foreground'}`
           }
         >
           <Home className="w-5 h-5" fill={location.pathname === '/' ? 'currentColor' : 'none'} />
-          <span className="text-xs mt-1 uppercase tracking-wider">{t('home')}</span>
+          <span className="text-xs mt-1 short:mt-0 uppercase tracking-wider">{t('home')}</span>
         </NavLink>
         <NavLink
           to="/artworks"
           className={({ isActive }) =>
-            `flex flex-col items-center py-2 px-4 min-w-[60px] ${isActive ? 'text-foreground' : 'text-muted-foreground'}`
+            `flex flex-col short:flex-row items-center short:gap-2 py-2 short:py-0 short:min-h-11 px-4 min-w-[60px] ${isActive ? 'text-foreground' : 'text-muted-foreground'}`
           }
         >
           <Package className="w-5 h-5" fill={location.pathname.startsWith('/artworks') ? 'currentColor' : 'none'} />
-          <span className="text-xs mt-1 uppercase tracking-wider">{t('artworks')}</span>
+          <span className="text-xs mt-1 short:mt-0 uppercase tracking-wider">{t('artworks')}</span>
         </NavLink>
         <NavLink
           to="/visualize"
           className={({ isActive }) =>
-            `flex flex-col items-center py-2 px-4 min-w-[60px] ${isActive ? 'text-foreground' : 'text-muted-foreground'}`
+            `flex flex-col short:flex-row items-center short:gap-2 py-2 short:py-0 short:min-h-11 px-4 min-w-[60px] ${isActive ? 'text-foreground' : 'text-muted-foreground'}`
           }
         >
           <Eye className="w-5 h-5" fill={location.pathname.startsWith('/visualize') ? 'currentColor' : 'none'} />
-          <span className="text-xs mt-1 uppercase tracking-wider">{t('visualize')}</span>
+          <span className="text-xs mt-1 short:mt-0 uppercase tracking-wider">{t('visualize')}</span>
         </NavLink>
         <NavLink
           to="/settings"
           className={({ isActive }) =>
-            `flex flex-col items-center py-2 px-4 min-w-[60px] ${isActive ? 'text-foreground' : 'text-muted-foreground'}`
+            `flex flex-col short:flex-row items-center short:gap-2 py-2 short:py-0 short:min-h-11 px-4 min-w-[60px] ${isActive ? 'text-foreground' : 'text-muted-foreground'}`
           }
         >
           <Settings className="w-5 h-5" fill={location.pathname === '/settings' ? 'currentColor' : 'none'} />
-          <span className="text-xs mt-1 uppercase tracking-wider">{t('settings')}</span>
+          <span className="text-xs mt-1 short:mt-0 uppercase tracking-wider">{t('settings')}</span>
         </NavLink>
         <NavLink
           to="/chat"
           className={({ isActive }) =>
-            `flex flex-col items-center py-2 px-4 min-w-[60px] ${isActive ? 'text-foreground' : 'text-muted-foreground'}`
+            `flex flex-col short:flex-row items-center short:gap-2 py-2 short:py-0 short:min-h-11 px-4 min-w-[60px] ${isActive ? 'text-foreground' : 'text-muted-foreground'}`
           }
         >
           <MessageCircle className="w-5 h-5" fill={location.pathname === '/chat' ? 'currentColor' : 'none'} />
-          <span className="text-xs mt-1 uppercase tracking-wider">{t('chat')}</span>
+          <span className="text-xs mt-1 short:mt-0 uppercase tracking-wider">{t('chat')}</span>
         </NavLink>
       </nav>
     </div>

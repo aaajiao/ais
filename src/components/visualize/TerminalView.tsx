@@ -1,49 +1,43 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useElementSize } from '@/hooks/useElementSize';
+import { useHistoryState } from '@/hooks/useHistoryState';
+import { useIsShort } from '@/hooks/useMediaQuery';
 import type {
   VizArtwork,
   VizEdition,
   VizLocation,
 } from '@/hooks/queries/useVisualizationData';
+import { cn } from '@/lib/utils';
 import {
   buildRows,
-  groupRows,
   computeStats,
+  formatRecord,
+  groupRows,
+  layoutTerminal,
+  rowCells,
+  TERMINAL_HEADER,
   type GroupBy,
+  type TerminalRow,
 } from './terminalUtils';
+import { estimateTextWidth, truncateToWidth } from './svgText';
+import { ViewDescription, ViewHeader } from './ViewHeader';
 
 export interface TerminalViewProps {
   artworks: VizArtwork[];
   editions: VizEdition[];
   locations: VizLocation[];
   fetchedAt: string;
-  /** Phase 2: M3a — 跨视图选中的 artwork id；该作品的行加 background highlight + 左侧 border */
+  /** 跨视图选中的 artwork id；该作品的行加底色 + 左侧竖线 */
   selectedArtworkId?: string | null;
-  /** 选中作品的 callback（Terminal 仍走 navigate 模式） */
+  /** 跨视图同步的回调。Terminal 目前只接收选中、不发起，保留以统一四个 view 的签名 */
   onArtworkSelect?: (artworkId: string | null) => void;
 }
 
-// ──────────────────────────────────────────────
-// 列宽（字符数）——维持在 pre 内等宽对齐
-// ──────────────────────────────────────────────
-const COL = {
-  year: 6,
-  type: 20,
-  inv: 14,
-  edition: 8,
-  status: 15,
-  location: 32,
-  price: 16,
-} as const;
-
 const DASH = '─';
-
-/** 截断 + padEnd，保证等宽（ASCII 友好，CJK 会偏宽，但 archive 数据全是英文） */
-function col(value: string | null | undefined, width: number, align: 'left' | 'right' = 'left'): string {
-  const s = (value ?? DASH).slice(0, width);
-  return align === 'right' ? s.padStart(width) : s.padEnd(width);
-}
+/** 估宽函数按 em 算，等宽西文一个字符 0.6em */
+const CHAR_EM = 0.6;
 
 const GROUP_BY_OPTIONS: GroupBy[] = ['none', 'status', 'year', 'location'];
 
@@ -53,28 +47,36 @@ export default function TerminalView({
   locations,
   fetchedAt,
   selectedArtworkId = null,
-  onArtworkSelect: _onArtworkSelect,
 }: TerminalViewProps) {
   const { t } = useTranslation('visualize');
   const { t: tStatus } = useTranslation('status');
   const navigate = useNavigate();
-  const [groupBy, setGroupBy] = useState<GroupBy>('none');
-  // selection 由 URL state 驱动；prop 占位
-  void _onArtworkSelect;
+  const isShort = useIsShort();
+  // 不进 URL（临时偏好，刷新即丢），但点进版本再返回时要还在
+  const [groupBy, setGroupBy] = useHistoryState<GroupBy>('terminal.groupBy', 'none');
 
   const rows = useMemo(
     () => buildRows(artworks, editions, locations),
     [artworks, editions, locations]
   );
-
   const groups = useMemo(() => groupRows(rows, groupBy), [rows, groupBy]);
-
   const stats = useMemo(
     () => computeStats(rows, artworks.length),
     [rows, artworks.length]
   );
 
-  // 格式化 fetchedAt 为 UTC 字符串
+  // ─── 排版：容器放得下几个等宽字符 ─────────────────────────────────────────
+  const [preRef, pre] = useElementSize<HTMLPreElement>();
+  // 100ch 宽的空元素，用来量实际字体的字宽（iOS 的 SF Mono 和别处不一样宽）
+  const [rulerRef, ruler] = useElementSize<HTMLSpanElement>();
+  const available =
+    pre.width > 0 && ruler.width > 0
+      ? Math.floor((pre.width / ruler.width) * 100)
+      : null;
+  const layout = useMemo(() => layoutTerminal(rows, available), [rows, available]);
+  const isStacked = layout.lines.length > 1;
+  const separator = DASH.repeat(layout.width);
+
   const fetchedAtFormatted = useMemo(() => {
     try {
       const d = new Date(fetchedAt);
@@ -83,137 +85,171 @@ export default function TerminalView({
       return fetchedAt;
     }
   }, [fetchedAt]);
+  const todayStr = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
-  // 今天日期（UTC）
-  const todayStr = useMemo(() => {
-    const d = new Date();
-    return d.toISOString().slice(0, 10);
-  }, []);
-
-  // 列标题分隔线
-  const separator =
-    DASH.repeat(COL.year) +
-    '  ' +
-    DASH.repeat(COL.type) +
-    '  ' +
-    DASH.repeat(COL.inv) +
-    '  ' +
-    DASH.repeat(COL.edition) +
-    '  ' +
-    DASH.repeat(COL.status) +
-    '  ' +
-    DASH.repeat(COL.location) +
-    '  ' +
-    DASH.repeat(COL.price);
-
-  // 列标题行
-  const headerLine =
-    col(t('terminal.header.year'), COL.year) +
-    '  ' +
-    col(t('terminal.header.type'), COL.type) +
-    '  ' +
-    col(t('terminal.header.inv'), COL.inv) +
-    '  ' +
-    col(t('terminal.header.edition'), COL.edition) +
-    '  ' +
-    col(t('terminal.header.status'), COL.status) +
-    '  ' +
-    col(t('terminal.header.location'), COL.location) +
-    '  ' +
-    col(t('terminal.header.price'), COL.price);
-
-  // 组标题（ASCII box-drawing）—— 拆成三段，装饰字符 aria-hidden
-  // 装饰部分（╭─ ... ─╮）对 screen reader 无意义，read out 会变成 "line drawings light arc down and right" 等
-  function renderGroupHeader(key: string, count: number) {
-    // groupBy 标签走 i18n（"按状态" / "按年份" / "按位置"）；status 分组的 key
-    // 是 DB enum，走 status namespace 翻译；year / location 是用户数据原样显示。
+  // 组标题（ASCII box-drawing）。装饰字符 aria-hidden，否则会被读成
+  // "line drawings light arc down and right"
+  const renderGroupHeader = (key: string, count: number) => {
+    // status 分组的 key 是 DB enum，走 status 翻译；year / location 是用户数据原样显示
     const groupLabel = t(`terminal.groupBy.${groupBy}`);
-    const displayKey =
-      groupBy === 'status' ? tStatus(key) : key;
-    const label = ` ${groupLabel}: ${displayKey} (${count}) `;
-    const lineLen = Math.max(0, separator.length - label.length - 2);
-    const leftDeco = '╭─';
-    const rightDeco = DASH.repeat(lineLen) + '╮';
-    const a11yLabel = `${groupLabel}: ${displayKey} (${count})`;
+    const displayKey = groupBy === 'status' ? tStatus(key) : key;
+    const suffix = ` (${count}) `;
+    // 汉字比两个等宽字符窄一点，按实际宽度补横线，右上角才对得齐
+    const room = (layout.width - 3 - suffix.length) * CHAR_EM;
+    const label = truncateToWidth(` ${groupLabel}: ${displayKey}`, room, 1) + suffix;
+    const fill = Math.max(
+      0,
+      Math.floor(layout.width - 3 - estimateTextWidth(label, 1) / CHAR_EM)
+    );
     return (
       <span
         role="heading"
         aria-level={3}
-        aria-label={a11yLabel}
+        aria-label={`${groupLabel}: ${displayKey} (${count})`}
         className="text-muted-foreground"
       >
-        <span aria-hidden="true">{leftDeco}</span>
+        <span aria-hidden="true">{'╭─'}</span>
         <span aria-hidden="true">{label}</span>
-        <span aria-hidden="true">{rightDeco}</span>
+        <span aria-hidden="true">{DASH.repeat(fill) + '╮'}</span>
       </span>
     );
-  }
+  };
 
-  function handleRowActivate(id: string) {
-    navigate(`/editions/${id}`);
-  }
+  const renderRow = (row: TerminalRow, key: string) => {
+    const isSelected =
+      selectedArtworkId !== null && row.artworkId === selectedArtworkId;
+    // 列名 + 值拼成一句，读屏不必听整行字符流
+    const ariaLabel = [
+      row.year ? `${t('terminal.header.year')} ${row.year}` : null,
+      row.type ? `${t('terminal.header.type')} ${row.type}` : null,
+      row.inventoryNumber ? `${t('terminal.header.inv')} ${row.inventoryNumber}` : null,
+      row.editionLabel ? `${t('terminal.header.edition')} ${row.editionLabel}` : null,
+      `${t('terminal.header.status')} ${row.status}`,
+      row.locationName ? `${t('terminal.header.location')} ${row.locationName}` : null,
+      row.priceLabel ? `${t('terminal.header.price')} ${row.priceLabel}` : null,
+    ]
+      .filter(Boolean)
+      .join(', ');
+    // 防御：id 缺失的行不可点（DB 保证 NOT NULL）
+    const isActivatable = !!row.id;
+    const open = () => navigate(`/editions/${row.id}`);
+    return (
+      // span + role=button 而不是 <button>：后者自带的内边距 / 字体会破坏 <pre> 的等宽对齐
+      <span
+        key={key}
+        data-testid={isSelected ? `terminal-selected-row-${row.id}` : undefined}
+        data-selected={isSelected || undefined}
+        {...(isActivatable && {
+          role: 'button',
+          tabIndex: 0,
+          'aria-label': ariaLabel,
+          onClick: open,
+          onKeyDown: (e: React.KeyboardEvent<HTMLSpanElement>) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              open();
+            }
+          },
+        })}
+        className={cn(
+          // 底色铺到边框，文字位置不变
+          'block -mx-2 px-2 lg:-mx-4 lg:px-4',
+          // 手机：两行一条 44px，一行一条 30px；相邻的行不再贴在一起
+          isStacked ? 'max-lg:py-1.5' : 'max-lg:py-[7px]',
+          isActivatable &&
+            'cursor-pointer hover:bg-foreground/10 active:bg-foreground/10 focus-visible:bg-foreground/10 focus:outline-none focus-visible:outline-1 focus-visible:outline-foreground',
+          isSelected && 'bg-foreground/10 shadow-[inset_2px_0_0_0_var(--foreground)]',
+          row.status === 'sold' || row.status === 'gifted'
+            ? 'text-foreground'
+            : 'text-muted-foreground'
+        )}
+      >
+        {formatRecord(rowCells(row), layout)}
+      </span>
+    );
+  };
+
+  const chips = (
+    <div
+      role="group"
+      aria-label={t('terminal.groupBy.label')}
+      className={cn('flex lg:flex-wrap items-center lg:gap-2 text-xs', isShort && 'shrink-0')}
+    >
+      <span className="hidden lg:inline text-muted-foreground uppercase tracking-wider">
+        {t('terminal.groupBy.label')}
+      </span>
+      {GROUP_BY_OPTIONS.map((g) => (
+        <button
+          key={g}
+          type="button"
+          onClick={() => setGroupBy(g)}
+          aria-pressed={groupBy === g}
+          className={cn(
+            // 手机上四个连成一排，44px 高
+            'max-lg:flex-1 max-lg:min-h-11 max-lg:-ml-px max-lg:first-of-type:ml-0 px-2 lg:py-0.5 border font-mono whitespace-nowrap transition-colors',
+            isShort && 'px-3',
+            groupBy === g
+              ? 'relative border-foreground text-foreground bg-foreground/10'
+              : 'border-border text-muted-foreground hover:border-foreground/50 hover:text-foreground'
+          )}
+        >
+          {t(`terminal.groupBy.${g}`)}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
-    <div className="space-y-4">
-      <header className="space-y-1">
-        <h2 className="text-base font-bold uppercase tracking-wider">
-          {t('terminal.heading')}
-        </h2>
-        <p className="text-sm text-muted-foreground max-w-2xl leading-relaxed">
-          {t('terminal.description')}
-        </p>
-      </header>
+    <div className="space-y-3 lg:space-y-4">
+      {/* 矮横屏：分组按钮并进标题行，省一行高度 */}
+      <ViewHeader
+        title={t('terminal.heading')}
+        description={t('terminal.description')}
+        aside={isShort && chips}
+      />
+      {!isShort && chips}
 
-      {/* group by 切换 chips */}
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="text-muted-foreground uppercase tracking-wider">
-          {t('terminal.groupBy.label')}
-        </span>
-        {GROUP_BY_OPTIONS.map((g) => (
-          <button
-            key={g}
-            type="button"
-            onClick={() => setGroupBy(g)}
-            className={[
-              'px-2 py-0.5 border font-mono transition-colors',
-              groupBy === g
-                ? 'border-foreground text-foreground bg-foreground/10'
-                : 'border-border text-muted-foreground hover:border-foreground/50 hover:text-foreground',
-            ].join(' ')}
-          >
-            {t(`terminal.groupBy.${g}`)}
-          </button>
-        ))}
-      </div>
-
-      {/* 主体终端输出 */}
-      <div className="border border-border overflow-x-auto">
+      {/* 放得下就不能有 overflow：overflow 容器会让吸顶的列名失效 */}
+      <div className={cn('border border-border', layout.overflows && 'overflow-x-auto')}>
         <pre
-          // 紧凑字号：375px 屏先用 10px，>=640px 回到 xs(12px)。保留全部列。
-          className="font-mono text-[10px] sm:text-xs leading-relaxed bg-muted/10 p-4 min-w-max"
+          ref={preRef}
+          className={cn(
+            // 手机上各宽度同一个字号，折叠 / 展开时行高不变
+            'relative font-mono text-[11px] leading-4 lg:text-xs lg:leading-relaxed bg-muted/10 p-2 lg:p-4',
+            layout.overflows && 'w-max min-w-full'
+          )}
         >
-          {/* prompt 行 */}
+          <span
+            ref={rulerRef}
+            aria-hidden="true"
+            className="absolute invisible top-0 left-0 h-0 w-[100ch] max-w-none"
+          />
           <span className="text-muted-foreground font-bold">{'$ '}</span>
           <span className="font-bold">{t('terminal.manifesto')}</span>
           {'\n'}
           <span className="text-muted-foreground">
-            {t('terminal.commentLine', {
-              date: todayStr,
-              count: stats.editionsTotal,
-            })}
+            {t('terminal.commentLine', { date: todayStr, count: stats.editionsTotal })}
           </span>
           {'\n\n'}
 
-          {/* 列标题 */}
-          <span className="text-foreground font-bold uppercase">{headerLine}</span>
-          {'\n'}
-          <span className="text-muted-foreground" aria-hidden="true">{separator}</span>
-          {'\n'}
+          {/* 列名吸顶。手机上贴着视图切换栏（45px）的下边 */}
+          <span
+            className={cn(
+              'block bg-background -mx-2 px-2 lg:-mx-4 lg:px-4 pt-1',
+              !layout.overflows && 'sticky top-[45px] lg:top-0 z-10'
+            )}
+          >
+            <span className="text-foreground font-bold uppercase">
+              {formatRecord(TERMINAL_HEADER, layout)}
+            </span>
+            {'\n'}
+            <span className="text-muted-foreground" aria-hidden="true">
+              {separator}
+            </span>
+          </span>
 
-          {/* 数据行 */}
           {groups.map((group, gi) => (
             <span key={group.key || `group-${gi}`}>
-              {/* 分组标题（non-none） */}
               {groupBy !== 'none' && (
                 <>
                   {'\n'}
@@ -221,133 +257,37 @@ export default function TerminalView({
                   {'\n'}
                 </>
               )}
-
-              {group.rows.map((row, ri) => {
-                // row.id 防御：DB schema NOT NULL，但用户提供数据若异常仍稳健回退到 array index
-                const safeKey = row.id || `${group.key}-${ri}`;
-                const isSold = row.status === 'sold' || row.status === 'gifted';
-                const isSelected =
-                  selectedArtworkId !== null &&
-                  row.artworkId === selectedArtworkId;
-                const rowText =
-                  col(row.year, COL.year) +
-                  '  ' +
-                  col(row.type, COL.type) +
-                  '  ' +
-                  col(row.inventoryNumber, COL.inv) +
-                  '  ' +
-                  col(row.editionLabel, COL.edition) +
-                  '  ' +
-                  col(row.status, COL.status) +
-                  '  ' +
-                  col(row.locationName, COL.location) +
-                  '  ' +
-                  col(row.priceLabel, COL.price, 'right');
-
-                // a11y row label：把列名拼回去，方便 SR 读出"年份 2024，类型 Installation…"
-                const ariaLabel = [
-                  row.year ? `${t('terminal.header.year')} ${row.year}` : null,
-                  row.type ? `${t('terminal.header.type')} ${row.type}` : null,
-                  row.inventoryNumber
-                    ? `${t('terminal.header.inv')} ${row.inventoryNumber}`
-                    : null,
-                  row.editionLabel
-                    ? `${t('terminal.header.edition')} ${row.editionLabel}`
-                    : null,
-                  `${t('terminal.header.status')} ${row.status}`,
-                  row.locationName
-                    ? `${t('terminal.header.location')} ${row.locationName}`
-                    : null,
-                  row.priceLabel
-                    ? `${t('terminal.header.price')} ${row.priceLabel}`
-                    : null,
-                ]
-                  .filter(Boolean)
-                  .join(', ');
-
-                // 用 span + role=button 而不是 <button>：
-                // <button> 会带 user-agent padding/border/font/background，破坏 <pre> 等宽对齐
-                // span + role=button + tabIndex=0 + onKeyDown 同样满足键盘可达
-                // 注意：row.id 可能（极端情况下）为空，禁用点击
-                const isActivatable = !!row.id;
-                return (
-                  <span
-                    key={safeKey}
-                    data-testid={isSelected ? `terminal-selected-row-${row.id}` : undefined}
-                    data-selected={isSelected || undefined}
-                    {...(isActivatable
-                      ? {
-                          role: 'button',
-                          tabIndex: 0,
-                          'aria-label': ariaLabel,
-                          onClick: () => handleRowActivate(row.id),
-                          onKeyDown: (e: React.KeyboardEvent<HTMLSpanElement>) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              handleRowActivate(row.id);
-                            }
-                          },
-                        }
-                      : {})}
-                    className={[
-                      'block',
-                      isActivatable
-                        ? 'cursor-pointer hover:bg-foreground/10 focus:bg-foreground/10 focus:outline-none focus-visible:outline-1 focus-visible:outline-foreground'
-                        : '',
-                      // Phase 2: selection highlight —— 左侧 1px border-foreground + 微 bg
-                      // 借 box-shadow 而非 border-l：避免破坏 <pre> 等宽字符流（border 会
-                      // 让该行宽度差 1px 跟旁边行错开）
-                      isSelected
-                        ? 'bg-foreground/10 shadow-[inset_2px_0_0_0_var(--foreground)]'
-                        : '',
-                      isSold ? 'text-foreground' : 'text-muted-foreground',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                  >
-                    {rowText}
-                  </span>
-                );
-              })}
+              {group.rows.map((row, ri) => renderRow(row, row.id || `${group.key}-${ri}`))}
             </span>
           ))}
 
-          {/* stat 区块 */}
           {'\n'}
-          <span className="text-muted-foreground" aria-hidden="true">{separator}</span>
+          <span className="text-muted-foreground" aria-hidden="true">
+            {separator}
+          </span>
           {'\n\n'}
           <span className="text-muted-foreground font-bold">{'$ '}</span>
           <span className="font-bold">{t('terminal.statPrompt')}</span>
           {'\n'}
           <span className="text-muted-foreground">
-            {t('terminal.stat.artworks', {
-              withEditions: stats.artworksWithEditions,
-              total: stats.artworksTotal,
-            })}
-          </span>
-          {'\n'}
-          <span className="text-muted-foreground">
-            {t('terminal.stat.editions', { count: stats.editionsTotal })}
-          </span>
-          {'\n'}
-          <span className="text-muted-foreground">
-            {stats.marketsLine === '─'
-              ? t('terminal.stat.marketsEmpty')
-              : t('terminal.stat.markets', { line: stats.marketsLine })}
-          </span>
-          {'\n'}
-          <span className="text-muted-foreground">
-            {t('terminal.stat.fetched', { time: fetchedAtFormatted })}
+            {[
+              t('terminal.stat.artworks', {
+                withEditions: stats.artworksWithEditions,
+                total: stats.artworksTotal,
+              }),
+              t('terminal.stat.editions', { count: stats.editionsTotal }),
+              stats.marketsLine === '─'
+                ? t('terminal.stat.marketsEmpty')
+                : t('terminal.stat.markets', { line: stats.marketsLine }),
+              t('terminal.stat.fetched', { time: fetchedAtFormatted }),
+            ].join('\n')}
           </span>
           {'\n'}
           <span className="text-muted-foreground font-bold">{'$ _'}</span>
         </pre>
       </div>
 
-      {/* 底部注释 */}
-      <p className="text-xs text-muted-foreground italic">
-        {t('terminal.description')}
-      </p>
+      <ViewDescription>{t('terminal.description')}</ViewDescription>
     </div>
   );
 }

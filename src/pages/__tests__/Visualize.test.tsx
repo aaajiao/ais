@@ -125,6 +125,19 @@ describe('Visualize page', () => {
     expect(screen.getByRole('button', { name: /重试/ })).toBeInTheDocument();
   });
 
+  it('刷新失败但手上有缓存：图照常显示，只提示数据是什么时候的', () => {
+    resetMock();
+    mockHookResult.isError = true;
+    mockHookResult.error = new Error('network failed');
+    mockHookResult.isSuccess = false;
+
+    renderAt('/visualize');
+    expect(screen.getByRole('heading', { name: /Strata.*地层/i })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('2026');
+    expect(screen.queryByRole('button', { name: /重试/ })).toBeNull();
+    expect(screen.queryByText(/network failed/)).toBeNull();
+  });
+
   it('默认渲染 Strata view（无 ?view 参数）', () => {
     resetMock();
     renderAt('/visualize');

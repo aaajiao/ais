@@ -1,4 +1,10 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, onlineManager } from '@tanstack/react-query';
+
+// TanStack 默认假定启动时在线，只听 online / offline 事件。离线启动时它不知道自己
+// 离线，之后的 online 事件就"没有变化"，查询不会重取，失败提示一直挂着。
+if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+  onlineManager.setOnline(false);
+}
 
 export const queryClient = new QueryClient({
   defaultOptions: {

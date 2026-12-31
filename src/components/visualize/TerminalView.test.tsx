@@ -186,14 +186,41 @@ describe('TerminalView a11y & responsive', () => {
     expect(deco.length).toBeGreaterThan(0);
   });
 
-  it('紧凑模式：<pre> 在小屏使用 text-[10px]，sm 及以上回到 text-xs', () => {
+  it('手机上只有一档字号（折叠 / 展开时行高不变），桌面端 text-xs', () => {
     const { container } = renderTerminal();
-
     const pre = container.querySelector('pre');
-    expect(pre).not.toBeNull();
-    // Tailwind className 字符串包含两段
-    expect(pre?.className).toContain('text-[10px]');
-    expect(pre?.className).toContain('sm:text-xs');
+    expect(pre?.className).toContain('text-[11px]');
+    expect(pre?.className).toContain('lg:text-xs');
+    // 不能有 sm: / md: 的中间档
+    expect(pre?.className).not.toMatch(/\b(sm|md):/);
+  });
+
+  it('说明文字只出现一次，提示符只有一个 $', () => {
+    const { container } = renderTerminal();
+    expect(screen.getAllByText(/系统输出当作艺术对象|System output as art object/)).toHaveLength(1);
+    expect(container.querySelector('pre')?.textContent).toMatch(/^\$ archive list/);
+  });
+
+  it('可见列名是英文（跟数据对齐），读屏的列名仍是当前语言', () => {
+    const { container } = renderTerminal();
+    expect(container.querySelector('pre')?.textContent).toMatch(
+      /year\s+type\s+inv\s+ed\s+status\s+location\s+price/
+    );
+    expect(
+      screen.getByRole('button', { name: /编号 AAJ-2024-001/ })
+    ).toBeInTheDocument();
+  });
+
+  it('分组在离开再返回（同一条历史记录）后还在', () => {
+    const first = renderTerminal();
+    fireEvent.click(screen.getByRole('button', { name: /^(按状态|Status)$/ }));
+    first.unmount();
+    renderTerminal();
+    expect(screen.getByRole('button', { name: /^(按状态|Status)$/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getAllByRole('heading', { level: 3 }).length).toBeGreaterThan(0);
   });
 
   it('row.id 为空时不渲染为 button（防御）', () => {
