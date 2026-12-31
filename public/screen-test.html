@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>屏幕测试</title>
+    <meta name="robots" content="noindex" />
+    <!-- 临时诊断页：把所有可能让页面铺满 iPhone Duo 系统栏的设置一起打开。测完就删 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, viewport-fit-top=cover, viewport-fit-right=cover, viewport-fit-bottom=cover, viewport-fit-left=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="屏幕测试" />
+    <meta name="theme-color" content="#ff9500" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon-180x180.png" />
+    <script>
+      // 预览站有登录保护，主屏幕 app 的 cookie 是分开的：把通行参数留在网址里，装完才打得开
+      var pass = location.hash.slice(1);
+      if (/^[\w-]{10,}$/.test(pass)) {
+        history.replaceState(null, '', location.pathname + '?_vercel_share=' + pass);
+      } else {
+        pass = '';
+      }
+      document.write(
+        '<link rel="manifest" crossorigin="use-credentials" href="/screen-test.webmanifest' +
+          (pass ? '?_vercel_share=' + pass : '') + '">'
+      );
+    </script>
+    <style>
+      * { box-sizing: border-box; margin: 0; }
+      html { background: #0a84ff; height: 100%; }
+      body { font: 13px/1.5 ui-monospace, Menlo, monospace; color: #000; }
+      #frame {
+        position: fixed; inset: 0; border: 6px solid #e00000;
+        background:
+          repeating-linear-gradient(90deg, #0003 0 1px, transparent 1px 50px),
+          repeating-linear-gradient(0deg, #0003 0 1px, transparent 1px 50px), #fff;
+      }
+      .c { position: fixed; background: #e00000; color: #fff; padding: 2px 6px; font-weight: 700; }
+      #box {
+        position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+        width: min(86%, 340px); background: #ffffffee; border: 1px solid #000; padding: 12px;
+      }
+      pre { font: inherit; white-space: pre-wrap; }
+      button { font: inherit; width: 100%; min-height: 44px; margin-top: 8px; border: 1px solid #000; background: #ffd60a; }
+    </style>
+  </head>
+  <body>
+    <div id="frame"></div>
+    <div class="c" style="left: 0; top: 0">左上</div>
+    <div class="c" style="right: 0; top: 0">右上</div>
+    <div class="c" style="left: 0; bottom: 0">左下</div>
+    <div class="c" style="right: 0; bottom: 0">右下</div>
+    <div id="box">
+      <pre id="out"></pre>
+      <button id="fs" type="button">试全屏</button>
+      <pre id="msg"></pre>
+    </div>
+    <div id="probe" style="position: fixed; visibility: hidden"></div>
+    <script>
+      var probe = document.getElementById('probe');
+      function px(value) {
+        probe.style.height = value;
+        return Math.round(probe.getBoundingClientRect().height * 10) / 10;
+      }
+      function mode() {
+        return ['fullscreen', 'standalone', 'minimal-ui', 'browser'].filter(function (m) {
+          return matchMedia('(display-mode: ' + m + ')').matches;
+        }).join('+') || '?';
+      }
+      function draw() {
+        document.getElementById('out').textContent = [
+          (navigator.standalone ? '主屏幕 app' : '还在浏览器里，请先加到主屏幕') + ' · ' + mode(),
+          '页面 ' + innerWidth + ' × ' + innerHeight,
+          '屏幕 ' + screen.width + ' × ' + screen.height + ' @' + devicePixelRatio,
+          '高度 svh ' + px('100svh') + ' / dvh ' + px('100dvh') + ' / lvh ' + px('100lvh') + ' / vh ' + px('100vh'),
+          '留白 上 ' + px('env(safe-area-inset-top)') + ' 右 ' + px('env(safe-area-inset-right)') +
+            ' 下 ' + px('env(safe-area-inset-bottom)') + ' 左 ' + px('env(safe-area-inset-left)'),
+          'iOS ' + ((navigator.userAgent.match(/Version\/([\d.]+)/) || navigator.userAgent.match(/OS ([\d_]+)/) || [])[1] || '?'),
+        ].join('\n');
+      }
+      draw();
+      addEventListener('resize', draw);
+      setInterval(draw, 1000);
+      document.getElementById('fs').onclick = function () {
+        var el = document.documentElement;
+        var msg = document.getElementById('msg');
+        var fn = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (!fn) { msg.textContent = '这台设备没有全屏接口'; return; }
+        Promise.resolve(fn.call(el)).then(
+          function () { msg.textContent = '已进入全屏'; draw(); },
+          function (e) { msg.textContent = '全屏被拒绝：' + e.message; }
+        );
+      };
+    </script>
+  </body>
+</html>
